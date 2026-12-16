@@ -1,0 +1,17 @@
+{
+  "name": "reseller-research",
+  "version": "1.0.0",
+  "kind": "research",
+  "description": "Reseller discovery from the public website only: what they sell, for which vendors, with evidence and gaps. Never accepts uploads or private notes.",
+  "input": {
+    "url": "string",
+    "refresh": "?"
+  },
+  "output": {
+    "name": "string",
+    "solutions": "[{name,vendor,vendorUrl,evidence,sourceUrl,confidence}]",
+    "gaps": "[]",
+    "coverage": "object"
+  },
+  "origin": "ported from DRiX-Brain, behaviour unchanged unless noted"
+}

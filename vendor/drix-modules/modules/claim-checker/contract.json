@@ -1,0 +1,15 @@
+{
+  "name": "claim-checker",
+  "version": "1.0.0",
+  "kind": "support",
+  "level": "all",
+  "description": "Checks each claim of a card against the brief's cited findings with JEV. checked:false when the judge is unavailable, never a silent pass.",
+  "input": {
+    "card": "card",
+    "brief": "{cards}",
+    "min": 0.5
+  },
+  "output": {
+    "check": "{checked,scores,flagged,unscored}"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "company-research",
+  "version": "1.0.0",
+  "kind": "research",
+  "description": "Full company intelligence package (firmographics, filings, tech, org, buying committee, deal signals). Never throws.",
+  "input": {
+    "domain": "string",
+    "companyName": "string",
+    "opts": {
+      "braveKey": "?",
+      "openRouterKey": "?",
+      "modelId": "?"
+    }
+  },
+  "output": {
+    "package": "object"
+  },
+  "origin": "ported from DRiX-Brain, behaviour unchanged unless noted"
+}

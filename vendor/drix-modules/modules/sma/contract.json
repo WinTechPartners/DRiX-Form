@@ -1,0 +1,22 @@
+{
+  "name": "sma",
+  "version": "1.0.0",
+  "kind": "support",
+  "level": "vendor|solution|industry",
+  "description": "Subject Matter Agent v1: answers only from retrieved atoms with sources; says so when it cannot.",
+  "input": {
+    "question": "string",
+    "scope": "vendor|solution|industry",
+    "entity": "string",
+    "deps": [
+      "retrieve",
+      "callLLM"
+    ]
+  },
+  "output": {
+    "answered": "boolean",
+    "answer": "string?",
+    "sources": "[{url,quote,atom_id}]",
+    "reason": "string?"
+  }
+}

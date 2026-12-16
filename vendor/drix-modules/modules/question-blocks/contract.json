@@ -1,0 +1,21 @@
+{
+  "name": "question-blocks",
+  "version": "1.0.0",
+  "kind": "deliverable",
+  "description": "Three question blocks (opening, deepening, advancement), each with realistic responses and exact next-step words. The email drip the old generator also wrote was removed: drip-campaign owns that.",
+  "input": {
+    "customer": "object",
+    "solutionIntel": "object",
+    "painGroups": "object",
+    "chosenStrategy": "object",
+    "customerName": "string",
+    "deps": [
+      "callLLM"
+    ]
+  },
+  "output": {
+    "questions": "[3 x {stage,question,purpose,positive_responses[{response,next_step}],neutral_negative_responses[{response,pivot}]}]",
+    "painIndicators": "[{label,explanation}]"
+  },
+  "origin": "ported from DRiX-Brain, behaviour unchanged unless noted"
+}

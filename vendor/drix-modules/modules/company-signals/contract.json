@@ -1,0 +1,13 @@
+{
+  "name": "company-signals",
+  "version": "1.0.0",
+  "kind": "research",
+  "description": "Free company signals (email security posture, tech stack, org/hiring). No LLM, safe for a no-cost pulse. NOTE: three functions here differ from the copies inside company-research; reconcile.",
+  "input": {
+    "domain": "string"
+  },
+  "output": {
+    "signals": "object"
+  },
+  "origin": "ported from DRiX-Brain, behaviour unchanged unless noted"
+}

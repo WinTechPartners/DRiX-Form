@@ -1,0 +1,21 @@
+{
+  "name": "vendor-research",
+  "version": "1.0.0",
+  "kind": "research",
+  "description": "Competitor discovery and battlecard atoms for a vendor/solution page.",
+  "input": {
+    "solutionName": "string",
+    "solutionUrl": "string",
+    "solutionContent": "string",
+    "deps": [
+      "callLLM",
+      "fetchAndStrip"
+    ]
+  },
+  "output": {
+    "battlecard_atoms": "[]",
+    "competitor_stubs": "[]",
+    "competitors_found": "[]"
+  },
+  "origin": "ported from DRiX-Brain, behaviour unchanged unless noted"
+}

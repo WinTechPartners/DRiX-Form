@@ -1,0 +1,39 @@
+{
+  "name": "subindustry-research",
+  "version": "1.0.0",
+  "kind": "research",
+  "level": "subindustry",
+  "description": "Cited subindustry-level findings from TDE atoms; thin when TDE has nothing.",
+  "input": {
+    "entity": "sub-industry name",
+    "deps": [
+      "retrieve",
+      "callLLM"
+    ],
+    "optional": [
+      "store",
+      "force"
+    ]
+  },
+  "output": {
+    "card": {
+      "agent": "subindustry-research",
+      "level": "subindustry",
+      "status": "ok|thin|failed",
+      "findings": [
+        {
+          "claim": "string",
+          "sources": [
+            {
+              "url": "https url",
+              "quote": "string?",
+              "atom_id": "string?"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "ttl_days": 60,
+  "min_findings": 3
+}

@@ -1,0 +1,19 @@
+{
+  "name": "individual-research",
+  "version": "1.0.0",
+  "kind": "research",
+  "description": "Individual scan: LinkedIn profile (treg), email, public footprint and OSINT enrichment for one named contact.",
+  "input": {
+    "linkedin_url": "?",
+    "email": "?",
+    "title": "?",
+    "name": "?",
+    "company_url": "?",
+    "solution_url": "?",
+    "company": "?"
+  },
+  "output": {
+    "scan": "object"
+  },
+  "origin": "ported from DRiX-Brain, behaviour unchanged unless noted"
+}

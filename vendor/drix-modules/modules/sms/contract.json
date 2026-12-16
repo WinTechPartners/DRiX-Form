@@ -1,0 +1,37 @@
+{
+  "name": "sms",
+  "version": "1.0.0",
+  "kind": "deliverable",
+  "level": "individual",
+  "description": "Four short SMS messages for the chosen strategy plus the reseller compliance note. DRiX never sends.",
+  "input": {
+    "entity": "string",
+    "context": {
+      "strategy": "object"
+    },
+    "deps": [
+      "retrieve",
+      "callLLM"
+    ]
+  },
+  "output": {
+    "card": {
+      "status": "ok|thin|failed",
+      "findings": [
+        {
+          "claim": "string",
+          "sources": [
+            {
+              "url": "https url"
+            }
+          ],
+          "data": "module specific"
+        }
+      ]
+    },
+    "reseller_note": "string",
+    "playbook_rules": "[{id,kind,source}]"
+  },
+  "ttl_days": 14,
+  "min_findings": 4
+}

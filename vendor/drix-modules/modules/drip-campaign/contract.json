@@ -1,0 +1,36 @@
+{
+  "name": "drip-campaign",
+  "version": "1.0.0",
+  "kind": "deliverable",
+  "level": "individual",
+  "description": "One integrated sequence: 5 emails, 3 LinkedIn messages and 2 call scripts on one through-line, ordered by day, each touch following another.",
+  "input": {
+    "entity": "string",
+    "context": {
+      "strategy": "object"
+    },
+    "deps": [
+      "retrieve",
+      "callLLM"
+    ]
+  },
+  "output": {
+    "card": {
+      "status": "ok|thin|failed",
+      "findings": [
+        {
+          "claim": "string",
+          "sources": [
+            {
+              "url": "https url"
+            }
+          ],
+          "data": "module specific"
+        }
+      ]
+    },
+    "timeline": "[{seq,channel,day,follows}]"
+  },
+  "ttl_days": 14,
+  "min_findings": 10
+}

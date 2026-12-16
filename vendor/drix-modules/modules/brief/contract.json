@@ -1,0 +1,18 @@
+{
+  "name": "brief",
+  "version": "1.0.0",
+  "kind": "support",
+  "level": "all",
+  "description": "Pure function: cards in, usable layers, effective weights and strategy mix out (company 50 / role 35 / sub-industry 10 / industry 5, thin layers move weight).",
+  "input": {
+    "cards": "{ company, role, subindustry, industry: card }",
+    "strategyCount": 5,
+    "direction": "down|up"
+  },
+  "output": {
+    "usable": "{layer:boolean}",
+    "weights": "{layer:number}",
+    "strategy_mix": "{layer:int}",
+    "thin": "[layer]"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "name": "pain-points",
+  "version": "1.0.0",
+  "kind": "deliverable",
+  "level": "company|subindustry|industry|role",
+  "description": "Pain points at one level, drawn only from cited findings on other cards. Counts: company 6, sub-industry 4, industry 2, role 4. One module for all four levels, so the pain logic exists once.",
+  "input": {
+    "level": "company|subindustry|industry|role",
+    "entity": "string",
+    "cards": "{company,role,subindustry,industry: card}",
+    "deps": [
+      "callLLM"
+    ]
+  },
+  "output": {
+    "card": {
+      "status": "ok|thin|failed",
+      "findings": [
+        {
+          "claim": "string",
+          "sources": [
+            {
+              "url": "https url"
+            }
+          ],
+          "data": "module specific"
+        }
+      ]
+    }
+  },
+  "ttl_days": 30,
+  "min_findings": 2,
+  "counts": {
+    "company": 6,
+    "subindustry": 4,
+    "industry": 2,
+    "role": 4
+  }
+}

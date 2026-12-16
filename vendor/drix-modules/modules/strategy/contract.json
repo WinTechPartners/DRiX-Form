@@ -1,0 +1,19 @@
+{
+  "name": "strategy",
+  "version": "1.0.0",
+  "kind": "deliverable",
+  "description": "Five strategies (persona x pain) from the brief, anti-fabrication rules intact; strategy_mix tells it how many should lean on each layer.",
+  "input": {
+    "input": "strategy input JSON (sender, solution, customer atoms, pains)",
+    "strategy_mix": "from the brief module",
+    "flowMode": "default|ai-opps",
+    "deps": [
+      "callLLM"
+    ]
+  },
+  "output": {
+    "strategies": "[{id,title,target_persona,pain_anchor,explanation,customer_pain,first_step,confidence}]",
+    "top_pick_id": "string"
+  },
+  "origin": "ported from DRiX-Brain, behaviour unchanged unless noted"
+}

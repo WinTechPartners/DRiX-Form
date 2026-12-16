@@ -1,0 +1,17 @@
+{
+  "name": "@drix/vendor-research",
+  "version": "1.0.0",
+  "main": "src/index.js",
+  "private": true,
+  "scripts": {
+    "test": "node --test",
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@drix/contract": "*",
+    "@drix/llm": "*",
+    "@drix/tde": "*",
+    "@drix/fetch": "*",
+    "@drix/keys": "*"
+  }
+}

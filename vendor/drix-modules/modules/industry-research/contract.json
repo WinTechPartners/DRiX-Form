@@ -1,0 +1,39 @@
+{
+  "name": "industry-research",
+  "version": "1.0.0",
+  "kind": "research",
+  "level": "industry",
+  "description": "Cited industry-level findings from TDE atoms; thin when TDE has nothing.",
+  "input": {
+    "entity": "industry name, e.g. banking",
+    "deps": [
+      "retrieve",
+      "callLLM"
+    ],
+    "optional": [
+      "store",
+      "force"
+    ]
+  },
+  "output": {
+    "card": {
+      "agent": "industry-research",
+      "level": "industry",
+      "status": "ok|thin|failed",
+      "findings": [
+        {
+          "claim": "string",
+          "sources": [
+            {
+              "url": "https url",
+              "quote": "string?",
+              "atom_id": "string?"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "ttl_days": 90,
+  "min_findings": 3
+}

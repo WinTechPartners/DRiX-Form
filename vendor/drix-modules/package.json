@@ -1,0 +1,11 @@
+{
+  "name": "drix-modules",
+  "private": true,
+  "description": "DRiX modules: one package per capability. Four tiny shared libraries (packages/), everything else is a module (modules/) with its own contract, tests and optional server.",
+  "workspaces": ["packages/*", "modules/*"],
+  "scripts": {
+    "test": "node --test",
+    "check": "node scripts/check-contracts.js"
+  },
+  "engines": { "node": ">=18" }
+}

@@ -1,0 +1,35 @@
+{
+  "name": "linkedin-direct",
+  "version": "1.0.0",
+  "kind": "deliverable",
+  "level": "individual",
+  "description": "Four standalone LinkedIn DMs, each usable alone, one easy question each.",
+  "input": {
+    "entity": "string",
+    "context": {
+      "strategy": "object"
+    },
+    "deps": [
+      "retrieve",
+      "callLLM"
+    ]
+  },
+  "output": {
+    "card": {
+      "status": "ok|thin|failed",
+      "findings": [
+        {
+          "claim": "string",
+          "sources": [
+            {
+              "url": "https url"
+            }
+          ],
+          "data": "module specific"
+        }
+      ]
+    }
+  },
+  "ttl_days": 14,
+  "min_findings": 4
+}

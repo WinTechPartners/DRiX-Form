@@ -1,0 +1,19 @@
+{
+  "name": "voice-bot",
+  "version": "1.0.0",
+  "kind": "practice",
+  "description": "The spoken bot: builds and keeps ElevenLabs conversational agents for an account (Subject Matter Agent you phone in to, strategy partner, practice buyer, always-ready account agent). Never talks to ElevenLabs or a database directly: both are injected adapters. Prompts come from chat-bot so text and voice are the same character.",
+  "adapters": {
+    "elevenlabs": "{ create(payload)->agent_id, update(id,payload)->true|false(404), remove(id) }; httpElevenLabs({apiKey}) is the real one",
+    "agentStore": "{ get(key), put(key,value), delete(key), entries() }; memoryAgentStore, or any table with the same four calls",
+    "build": "async (accountId) -> {name, prompt}|null, supplied by the host so account reads stay in the host's database"
+  },
+  "actions": [
+    "sma",
+    "partner",
+    "buyer",
+    "account",
+    "sync"
+  ],
+  "origin": "DRiX-Engage agents.js (voice half) and voice-agent.js"
+}

@@ -1,0 +1,17 @@
+{
+  "name": "consequence",
+  "version": "1.0.0",
+  "kind": "support",
+  "description": "The consequence layer: turns what a scan FOUND into what a rep may SAY (evidence, consequence, proof), and checks spoken lines for jargon, auditing a prospect's own department, and presumed facts. Pure functions, no deps. Rule: ASK, DO NOT TELL.",
+  "input": {
+    "action": "translate|checkSpokenLines|checkPresumptions|checkConstructions",
+    "translate": "{summarized[], title}",
+    "checkSpokenLines": "{card:{opener,voicemail}, title}",
+    "checkPresumptions": "{fields:{name: string|string[]}}",
+    "checkConstructions": "{fields:{name: string|string[]}}"
+  },
+  "output": {
+    "result": "object"
+  },
+  "origin": "ported from DRiX-Engage consequence.js, unchanged"
+}

@@ -1,0 +1,36 @@
+{
+  "name": "landing-page",
+  "version": "1.0.0",
+  "kind": "deliverable",
+  "level": "individual",
+  "description": "Prospect landing page sections from a closed role vocabulary; exactly one CTA.",
+  "input": {
+    "entity": "string",
+    "context": {
+      "strategy": "object"
+    },
+    "roles": "closed list of section roles",
+    "deps": [
+      "retrieve",
+      "callLLM"
+    ]
+  },
+  "output": {
+    "card": {
+      "status": "ok|thin|failed",
+      "findings": [
+        {
+          "claim": "string",
+          "sources": [
+            {
+              "url": "https url"
+            }
+          ],
+          "data": "module specific"
+        }
+      ]
+    }
+  },
+  "ttl_days": 14,
+  "min_findings": 3
+}
