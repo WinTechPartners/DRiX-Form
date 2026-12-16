@@ -11,7 +11,7 @@ const { makeClient } = require('../src/modules');
 const { companyDomain } = require('../src/util');
 const { validate } = require('../src/validate');
 
-const good = { name: 'Dana Lee', email: 'dana@acme-msp.com', company: 'Acme MSP', product: 'Proofpoint', notes: 'Do you do DMARC enforcement for small clients?' };
+const good = { name: 'Dana Lee', email: 'dana@acme-msp.com', company: 'Acme MSP', products: ['Proofpoint'], notes: 'Do you do DMARC enforcement for small clients?' };
 
 function harness({ modules = {}, sendImpl, env = {} } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'form-'));
@@ -26,10 +26,11 @@ function harness({ modules = {}, sendImpl, env = {} } = {}) {
   const send = sendImpl || (async (m) => { sent.push(m); return { ok: true }; });
   const forms = loadForms({ FORM_NOTIFY_RAIN: 'rain-team@example.com' });
   const store = makeStore(dir);
-  const tde = { companyProfile: async () => ({ profile: { industry: 'banking', subindustry: 'community banks', employee_estimate: 80, description: 'A bank.', leadership: [] }, atoms: [{ id: 'a1', text: 'x' }], warm: null }) };
+  const warmed = [];
+  const tde = { warmAndWait: async (host) => { warmed.push(host); return { built: false, atoms: 30 }; }, companyProfile: async () => ({ profile: { industry: 'banking', subindustry: 'community banks', employee_estimate: 80, description: 'A bank.', leadership: [] }, atoms: [{ id: 'a1', text: 'x' }], warm: null }) };
   const pipeline = makePipeline({ store, callModule, send, forms, tde, env, log: () => {} });
   const server = makeApp({ forms, store, pipeline, env: { FORM_ALLOWED_ORIGINS: 'https://rainnetworks.com', ...env }, log: () => {} });
-  return { server, store, calls, sent };
+  return { server, store, calls, sent, warmed };
 }
 async function post(server, body, headers = {}) {
   await new Promise((r) => server.listen(0, r));
@@ -57,7 +58,9 @@ const OK_MODULES = {
 test('validation: missing fields, bad email, honeypot', () => {
   assert.equal(validate({}).ok, false);
   assert.ok(validate({ ...good, email: 'nope' }).errors.email);
-  assert.ok(validate({ ...good, product: '', notes: '' }).errors.notes);
+  assert.ok(validate({ ...good, products: [], notes: '' }, [{ name: 'Guardz' }]).errors.product, 'a product must be chosen');
+  assert.ok(validate({ ...good, products: ['Nope'] }, [{ name: 'Guardz' }]).errors.product, 'only listed vendors');
+  assert.deepEqual(validate({ ...good, products: ['guardz', 'ESET'] }, [{ name: 'Guardz' }, { name: 'ESET' }]).value.products, ['Guardz', 'ESET']);
   assert.equal(validate({ ...good, website_url: 'http://spam' }).spam, true);
   assert.equal(validate({ ...good, name: 'A\r\nBcc: x@y.com' }).value.name, 'A Bcc: x@y.com');
 });
@@ -81,13 +84,22 @@ test('happy path: two emails, ack is built from sma and copied into the team bri
   assert.match(ack.html, /vendor\.example\/dmarc/);
   assert.match(brief.html, /Spoofable domain/);
   assert.match(brief.html, /How do you handle spoofing/);
-  assert.match(brief.html, /We do not/, 'full question block, not flattened');
-  assert.match(brief.html, /Ask about exams/, 'pivots kept');
-  assert.match(brief.html, /Banks face FFIEC exams/);
-  assert.match(brief.html, /Acknowledgement ready/, 'timing');
-  assert.match(brief.html, /In the meantime/, 'copy of the acknowledgement is inside the brief');
+  assert.match(brief.html, /Close the DMARC gap/, 'the chosen strategy');
+  assert.match(brief.html, new RegExp(`/r/${r.body.id}`), 'link to the full brief');
+  assert.ok(!/Ask about exams|We do not|started at/.test(brief.html), 'the email is short: pivots, responses and timings live in the full brief');
+  assert.match(brief.html, /Acknowledgement to the customer/, 'the ack is referenced');
   assert.ok(!/[–—]/.test(ack.html + brief.html), 'no em or en dashes');
   assert.equal(h.store.get(r.body.id).state, 'done');
+  assert.deepEqual(h.warmed, ['proofpoint.com'], 'the vendor site is put into TDE before anything is said about it');
+  // the full brief: every layer, full question blocks
+  await new Promise((rs) => h.server.listen(0, rs));
+  const page = await (await fetch(`http://127.0.0.1:${h.server.address().port}/r/${r.body.id}`)).text();
+  h.server.close();
+  assert.match(page, /We do not/, 'full question block, not flattened');
+  assert.match(page, /Ask about exams/, 'pivots kept');
+  assert.match(page, /Banks face FFIEC exams/);
+  assert.match(page, /Acknowledgement ready/, 'timing');
+  assert.match(page, /In the meantime/, 'copy of the acknowledgement is inside the full brief');
 });
 
 test('paid lookups never run', async () => {
@@ -110,7 +122,7 @@ test('every module failing still sends both emails, with the errors visible to t
   const r = await post(h.server, good);
   assert.equal(h.sent.length, 2);
   const brief = h.sent.find((m) => [].concat(m.to)[0] === 'rain-team@example.com');
-  assert.match(brief.html, /did not complete/);
+  assert.match(brief.html, /did not complete|TDE could not answer/);
   assert.equal(h.store.get(r.body.id).state, 'done');
 });
 
@@ -132,7 +144,7 @@ test('CUSTOMER_EMAIL=off builds the ack but only the team email is sent', async 
   const h = harness({ modules: OK_MODULES, env: { CUSTOMER_EMAIL: 'off' } });
   await post(h.server, good);
   assert.equal(h.sent.length, 1);
-  assert.match(h.sent[0].html, /NOT sent/);
+  assert.match(h.sent[0].html, /not sent/);
 });
 
 test('customer email failing does not block the team brief', async () => {
@@ -140,7 +152,7 @@ test('customer email failing does not block the team brief', async () => {
   const h = harness({ modules: OK_MODULES, sendImpl: async (m) => { sent.push(m); return [].concat(m.to)[0] === good.email ? { ok: false, error: 'boom' } : { ok: true }; } });
   await post(h.server, good);
   assert.equal(sent.length, 2);
-  assert.match(sent[1].html || sent[0].html, /NOT sent \(boom\)/);
+  assert.match(sent[1].html || sent[0].html, /not sent \(boom\)/);
 });
 
 test('abuse limits: same inbox twice a day max, honeypot silent, bad input 400', async () => {
@@ -164,15 +176,18 @@ test('chat route is reserved for v2', async () => {
   h.server.close();
 });
 
-test('a listed vendor is looked up by its site, free text falls back to solution scope', async () => {
+test('each chosen vendor is looked up by its own site; several can be chosen; free text is not accepted', async () => {
   const h = harness({ modules: OK_MODULES });
-  await post(h.server, { ...good, email: 'v1@acme-msp.com', product: '', product_pick: 'Proofpoint' });
-  const sma = h.calls.find((c) => c.name === 'sma');
-  assert.equal(sma.input.scope, 'vendor');
-  assert.equal(sma.input.entity, 'https://proofpoint.com');
+  await post(h.server, { ...good, email: 'v1@acme-msp.com', products: ['Guardz', 'ESET'] });
+  const smas = h.calls.filter((c) => c.name === 'sma');
+  assert.deepEqual(smas.map((c) => c.input.entity).sort(), ['https://eset.com', 'https://guardz.com']);
+  assert.ok(smas.every((c) => c.input.scope === 'vendor'));
+  assert.deepEqual(h.warmed.sort(), ['eset.com', 'guardz.com']);
+  assert.equal(h.calls.filter((c) => c.name === 'strategy').length, 2, 'one strategy per product');
+  assert.equal(h.calls.filter((c) => c.name === 'question-blocks').length, 2);
+  assert.equal(h.calls.filter((c) => c.name === 'solution-research').length, 2);
   const h2 = harness({ modules: OK_MODULES });
-  await post(h2.server, { ...good, email: 'v2@acme-msp.com', product_pick: '__other', product: 'Some Tool' });
-  const sma2 = h2.calls.find((c) => c.name === 'sma');
-  assert.equal(sma2.input.scope, 'solution');
-  assert.equal(sma2.input.entity, 'Some Tool');
+  const bad = await post(h2.server, { ...good, email: 'v2@acme-msp.com', products: [], product: 'Some Tool' });
+  assert.equal(bad.status, 400);
+  assert.ok(bad.body.errors.product);
 });

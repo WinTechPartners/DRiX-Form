@@ -5,6 +5,7 @@ const path = require('path');
 const { validate } = require('./validate');
 const { companyDomain } = require('./util');
 const { formPage } = require('./page');
+const { renderDetail } = require('./emails');
 
 const MAX_BODY = 20 * 1024;
 
@@ -13,6 +14,7 @@ function loadForms(env, file = path.join(__dirname, '..', 'forms.json')) {
   for (const [k, cfg] of Object.entries(forms)) {
     const override = env[`FORM_NOTIFY_${k.toUpperCase()}`];
     if (override) cfg.notify = override.split(',').map((s) => s.trim()).filter(Boolean);
+    for (const x of cfg.products || []) x.url = x.url || `https://${x.domain}`;
   }
   return forms;
 }
@@ -39,7 +41,7 @@ function makeApp({ forms, store, pipeline, env = process.env, log = console.log 
   const server = http.createServer(async (req, res) => {
     const origin = req.headers.origin;
     const send = (code, body, type = 'application/json') => {
-      const h = { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
+      const h = { 'X-Robots-Tag': 'noindex', 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
       if (origin && origins.includes(origin)) { h['Access-Control-Allow-Origin'] = origin; h.Vary = 'Origin'; }
       if (type.startsWith('text/html')) h['Content-Security-Policy'] = `default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'self' ${origins.join(' ')}`;
       res.writeHead(code, h); res.end(type === 'application/json' ? JSON.stringify(body) : body);
@@ -61,7 +63,7 @@ function makeApp({ forms, store, pipeline, env = process.env, log = console.log 
         if (!forms[key]) return send(404, { error: 'no such form' });
         const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
         if (overLimit(ip)) return send(429, { error: 'Too many requests. Please try again later.' });
-        const v = validate(await readBody(req));
+        const v = validate(await readBody(req), forms[key].products || []);
         // A bot gets the same friendly answer as a person, and nothing happens.
         if (v.spam) return send(202, { id: 'ok', message: forms[key].thanks });
         if (!v.ok) return send(400, { errors: v.errors });
@@ -73,6 +75,16 @@ function makeApp({ forms, store, pipeline, env = process.env, log = console.log 
         const job = pipeline.run(rec.id).catch((e) => { log(`[form ${rec.id}] failed: ${e.stack || e.message}`); const r = store.get(rec.id); r.state = 'failed'; r.error = e.message; store.save(r); }).finally(() => inFlight.delete(job));
         inFlight.add(job);
         return send(202, { id: rec.id, message: forms[key].thanks });
+      }
+      // The full brief for one lead: the link in the team email. The id is unguessable and the page is not indexed.
+      if (req.method === 'GET' && (m = url.pathname.match(/^\/r\/(frm_[a-f0-9]+)$/))) {
+        const r = store.get(m[1]);
+        if (!r || !r.research) return send(404, { error: 'not found' });
+        return send(200, renderDetail({ rec: r, seller: forms[r.form_key].seller }).html, 'text/html; charset=utf-8');
+      }
+      if (req.method === 'GET' && (m = url.pathname.match(/^\/r\/(frm_[a-f0-9]+)\/email$/))) {
+        const r = store.get(m[1]);
+        return r?.brief_html ? send(200, r.brief_html, 'text/html; charset=utf-8') : send(404, { error: 'not found' });
       }
       if (req.method === 'GET' && (m = url.pathname.match(/^\/api\/submissions\/(frm_[a-f0-9]+)\/status$/))) {
         const r = store.get(m[1]);
