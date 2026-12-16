@@ -55,6 +55,12 @@ function makeApp({ forms, store, pipeline, tde = null, env = process.env, log = 
       if (url.pathname === '/healthz') return send(200, { ok: true });
       let m;
       // Diagnosis only: what TDE holds for a site. Needs the module bearer key.
+      if (req.method === 'POST' && tde && env.MODULE_API_KEY && (m = url.pathname.match(/^\/api\/admin\/tde-ingest\/([a-z0-9.-]+)$/))) {
+        if (req.headers.authorization !== `Bearer ${env.MODULE_API_KEY}`) return send(401, { error: 'unauthorized' });
+        const b = await readBody(req);
+        const urls = (Array.isArray(b.urls) ? b.urls : []).filter((u) => /^https:\/\//.test(u) && new URL(u).hostname.replace(/^www\./, '').endsWith(m[1])).slice(0, 20);
+        return send(200, await tde.ingestUrls(m[1], urls));
+      }
       if (req.method === 'GET' && tde && env.MODULE_API_KEY && (m = url.pathname.match(/^\/api\/diag\/tde\/([a-z0-9.-]+)$/))) {
         if (req.headers.authorization !== `Bearer ${env.MODULE_API_KEY}`) return send(401, { error: 'unauthorized' });
         return send(200, await tde.inspect(m[1], url.searchParams.get('q') || ''));

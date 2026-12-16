@@ -58,7 +58,17 @@ function makeTde({ env = process.env, fetchImpl = fetch, sleep = (ms) => new Pro
       .catch((e) => ({ ok: false, error: e.message }));
     return { id, collection: col, reconstruct: rec };
   }
-  return { companyProfile, warmAndWait, inspect };
+  /** Add specific pages to a site's collection (a vendor's compliance and fraud pages, say). */
+  async function ingestUrls(host, urls) {
+    const id = collectionId(host); const out = [];
+    for (const u of urls) {
+      try { await req('POST', '/ingest', { collectionId: id, type: 'web', input: u }, 90000); out.push({ url: u, ok: true }); }
+      catch (e) { out.push({ url: u, ok: false, error: e.message }); }
+    }
+    const col = await req('GET', `/collections/${id}`).catch(() => null);
+    return { id, results: out, stats: col?.stats };
+  }
+  return { companyProfile, warmAndWait, inspect, ingestUrls };
 }
 
 module.exports = { makeTde, collectionId };
