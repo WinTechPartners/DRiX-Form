@@ -10,10 +10,13 @@ function questionFor(form) {
 }
 
 /** -> { answered, text, sources:[{url,quote}], reason? }. Never throws. */
-async function buildInMeantime(form, callModule, log = () => {}) {
-  const entity = form.product || form.notes.slice(0, 80);
+async function buildInMeantime(form, callModule, log = () => {}, products = []) {
+  // A listed vendor is looked up by its own site, resolved here from our list, never from the browser.
+  const known = products.find((x) => x.name.toLowerCase() === String(form.product || '').toLowerCase());
+  const scope = known ? 'vendor' : 'solution';
+  const entity = known ? `https://${known.domain}` : (form.product || form.notes.slice(0, 80));
   try {
-    const r = await callModule('sma', { question: questionFor(form), scope: 'solution', entity }, { timeoutMs: 45000 });
+    const r = await callModule('sma', { question: questionFor(form), scope, entity }, { timeoutMs: 45000 });
     if (r && r.answered && r.answer && Array.isArray(r.sources) && r.sources.length) {
       return {
         answered: true,

@@ -151,3 +151,16 @@ test('chat route is reserved for v2', async () => {
   assert.equal(res.status, 501);
   h.server.close();
 });
+
+test('a listed vendor is looked up by its site, free text falls back to solution scope', async () => {
+  const h = harness({ modules: OK_MODULES });
+  await post(h.server, { ...good, email: 'v1@acme-msp.com', product: '', product_pick: 'Proofpoint' });
+  const sma = h.calls.find((c) => c.name === 'sma');
+  assert.equal(sma.input.scope, 'vendor');
+  assert.equal(sma.input.entity, 'https://proofpoint.com');
+  const h2 = harness({ modules: OK_MODULES });
+  await post(h2.server, { ...good, email: 'v2@acme-msp.com', product_pick: '__other', product: 'Some Tool' });
+  const sma2 = h2.calls.find((c) => c.name === 'sma');
+  assert.equal(sma2.input.scope, 'solution');
+  assert.equal(sma2.input.entity, 'Some Tool');
+});

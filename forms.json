@@ -10,7 +10,71 @@
       "product": "Product or solution you are asking about",
       "notes": "What are you looking for?"
     },
-    "notify": ["support@rainnetworks.com"],
-    "thanks": "Thank you. A confirmation is on its way to your inbox."
+    "notify": [
+      "support@rainnetworks.com"
+    ],
+    "thanks": "Thank you. A confirmation is on its way to your inbox.",
+    "products": [
+      {
+        "name": "42Gears",
+        "domain": "42gears.com"
+      },
+      {
+        "name": "Atera",
+        "domain": "atera.com"
+      },
+      {
+        "name": "Barracuda",
+        "domain": "barracuda.com"
+      },
+      {
+        "name": "Bitdefender",
+        "domain": "bitdefender.com"
+      },
+      {
+        "name": "ESET",
+        "domain": "eset.com"
+      },
+      {
+        "name": "Guardz",
+        "domain": "guardz.com"
+      },
+      {
+        "name": "Heimdal",
+        "domain": "heimdalsecurity.com"
+      },
+      {
+        "name": "Macrium",
+        "domain": "macrium.com"
+      },
+      {
+        "name": "NINJIO",
+        "domain": "ninjio.com"
+      },
+      {
+        "name": "Proofpoint",
+        "domain": "proofpoint.com"
+      },
+      {
+        "name": "Pulseway",
+        "domain": "pulseway.com"
+      },
+      {
+        "name": "Redstor",
+        "domain": "redstor.com"
+      },
+      {
+        "name": "Sendmarc",
+        "domain": "sendmarc.com"
+      },
+      {
+        "name": "Trustifi",
+        "domain": "trustifi.com"
+      },
+      {
+        "name": "VIPRE",
+        "domain": "vipre.com"
+      }
+    ]
   }
 }

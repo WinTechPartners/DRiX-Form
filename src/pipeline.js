@@ -28,7 +28,7 @@ function makePipeline({ store, callModule, send, forms, env = process.env, log =
 
     // lane A
     const laneA = (async () => {
-      const inMeantime = await buildInMeantime(rec.form, callModule, (m) => log(`[form ${id}] ${m}`));
+      const inMeantime = await buildInMeantime(rec.form, callModule, (m) => log(`[form ${id}] ${m}`), cfg.products || []);
       const ack = renderAck({ form: rec.form, seller: cfg.seller, inMeantime });
       const out = { in_meantime: inMeantime.answered, subject: ack.subject };
       if (String(env.CUSTOMER_EMAIL || '').toLowerCase() === 'off') { out.sent = false; out.error = 'customer email is switched off'; }

@@ -12,7 +12,7 @@ function validate(body) {
     name: oneLine(b.name).slice(0, LIMITS.name),
     email: oneLine(b.email).toLowerCase().slice(0, LIMITS.email),
     company: oneLine(b.company).slice(0, LIMITS.company),
-    product: oneLine(b.product).slice(0, LIMITS.product),
+    product: oneLine(b.product_pick && b.product_pick !== '__other' ? b.product_pick : b.product).slice(0, LIMITS.product),
     notes: String(b.notes ?? '').replace(/\r/g, '').trim().slice(0, LIMITS.notes),
   };
   const errors = {};
