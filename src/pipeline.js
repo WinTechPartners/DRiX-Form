@@ -64,7 +64,7 @@ function makePipeline({ store, callModule, send, forms, tde = makeTde(), env = p
       const prof = await timed('TDE company profile', () => tde.companyProfile(rec.domain, rec.form.company));
       const p = prof?.profile || {};
       R.tde = prof && { profile: p, atom_count: prof.atoms.length, warm: prof.warm, source: prof.source };
-      const industry = p.industry || null, subindustry = p.subindustry || p.sub_industry || null;
+      const industry = p.industry || null; let subindustry = p.subindustry || p.sub_industry || null;
       const lead = (p.leadership || []).find((x) => x?.name && rec.form.name && x.name.toLowerCase() === rec.form.name.toLowerCase());
       const title = lead?.title || known?.likely_role || 'Head of IT or Security';
       R.role_basis = lead ? `${rec.form.name} is listed as ${lead.title}` : `assumed from the product asked about (${known ? known.category : 'no listed vendor'}); the form does not ask for a title`;
@@ -79,6 +79,15 @@ function makePipeline({ store, callModule, send, forms, tde = makeTde(), env = p
         known ? timed('solution-research', () => callModule('solution-research', { name: `${known.name} ${known.category}`, url: `https://${known.domain}`, category: known.category }, { timeoutMs: 150000 })) : null,
       ]);
       R.company = company; R.cards.industry = ind; R.cards.subindustry = sub; R.cards.role = role; R.solution = solution;
+      // TDE sometimes has no sub-industry. Company research already knows whether the company is a regulated bank,
+      // so name the sub-industry from that (an input to the module, never a change to it) and run it afterwards.
+      if (!subindustry && company?.package?.isBankRegulated) {
+        const emp = Number(p.employee_estimate) || null;
+        subindustry = emp && emp > 1000 ? 'Regional banking' : 'Community banking';
+        R.subindustry_basis = `TDE had no sub-industry; company research found a regulated bank (FDIC), so "${subindustry}" was used`;
+        R.inputs.subindustry = subindustry;
+        R.cards.subindustry = await timed('subindustry-research', () => callModule('subindustry-research', { entity: subindustry }, { timeoutMs: 150000 }));
+      }
       if (!industry) errors['industry-research'] = 'TDE gave no industry for this company';
       if (!subindustry) errors['subindustry-research'] = 'TDE gave no sub-industry for this company';
 
