@@ -25,7 +25,7 @@ async function answerFor(form, product, callModule, log, wait = (ms) => new Prom
     if (r && r.answered && r.answer && Array.isArray(r.sources) && r.sources.length) {
       return {
         product: product.name, answered: true, text: plain(r.answer).trim(),
-        sources: r.sources.filter((s) => /^https?:\/\//.test(s.url || '')).slice(0, 3).map((s) => ({ url: s.url, quote: plain(s.quote || '') })),
+        sources: r.sources.filter((s, i, a) => /^https?:\/\//.test(s.url || '') && a.findIndex((y) => y.url === s.url) === i).slice(0, 3).map((s) => ({ url: s.url, quote: plain(s.quote || '') })),
       };
     }
     // Nothing in TDE speaks to their exact question, but TDE may hold the vendor's general material. Say what is
@@ -36,7 +36,7 @@ async function answerFor(form, product, callModule, log, wait = (ms) => new Prom
         return {
           product: product.name, answered: true, partial: true,
           text: `${plain(g.answer).trim()}\n\nWhat we could not yet confirm from ${product.name}'s published material is the answer to your specific question, so the person following up will confirm that with you.`,
-          sources: g.sources.filter((x) => /^https?:\/\//.test(x.url || '')).slice(0, 3).map((x) => ({ url: x.url, quote: plain(x.quote || '') })),
+          sources: g.sources.filter((x, i, a) => /^https?:\/\//.test(x.url || '') && a.findIndex((y) => y.url === x.url) === i).slice(0, 3).map((x) => ({ url: x.url, quote: plain(x.quote || '') })),
         };
       }
     }
