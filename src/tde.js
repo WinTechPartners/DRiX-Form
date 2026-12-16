@@ -54,7 +54,7 @@ function makeTde({ env = process.env, fetchImpl = fetch, sleep = (ms) => new Pro
     const id = collectionId(host);
     const col = await req('GET', `/collections/${id}`).then((c) => ({ ok: true, stats: c.stats, name: c.name })).catch((e) => ({ ok: false, error: e.message }));
     const rec = await req('POST', `/reconstruct/${id}`, { intent: 'enrichment', query: question || `What matters about ${host}.`, format: 'text', max_atoms: 20, max_words: 800 })
-      .then((o) => ({ ok: true, keys: Object.keys(o), atoms_used: Array.isArray(o.atoms_used) ? o.atoms_used.length : null, sample: (o.atoms_used || []).slice(0, 3).map((a) => ({ id: a.atomId || a.atom_id || a.id, text: String(a.text || '').slice(0, 160), src: a.sourceUrl })) }))
+      .then((o) => ({ ok: true, keys: Object.keys(o), atoms_used: Array.isArray(o.atoms_used) ? o.atoms_used.length : null, sample: (o.atoms_used || []).slice(0, Number(process.env.DIAG_SAMPLE || 3)).map((a) => ({ id: a.atomId || a.atom_id || a.id, text: String(a.text || '').slice(0, 160), src: a.sourceUrl })) }))
       .catch((e) => ({ ok: false, error: e.message }));
     return { id, collection: col, reconstruct: rec };
   }

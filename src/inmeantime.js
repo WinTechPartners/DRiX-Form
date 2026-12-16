@@ -14,9 +14,14 @@ function questionFor(form, product) {
 }
 
 /** -> { product, answered, text, sources:[{url,quote}], reason? }. Never throws. */
-async function answerFor(form, product, callModule, log) {
+async function answerFor(form, product, callModule, log, wait = (ms) => new Promise((r) => setTimeout(r, ms))) {
   try {
-    const r = await callModule('sma', { question: questionFor(form, product.name), scope: 'vendor', entity: product.url || `https://${product.domain}` }, { timeoutMs: 60000 });
+    let r = await callModule('sma', { question: questionFor(form, product.name), scope: 'vendor', entity: product.url || `https://${product.domain}` }, { timeoutMs: 60000 });
+    // A vendor TDE has only just been given may still be indexing: ask once more before saying it knows nothing.
+    if (r && !r.answered && /nothing in the knowledge base/i.test(r.reason || '')) {
+      await wait(Number(process.env.SMA_RETRY_MS || 20000));
+      r = await callModule('sma', { question: questionFor(form, product.name), scope: 'vendor', entity: product.url || `https://${product.domain}` }, { timeoutMs: 60000 });
+    }
     if (r && r.answered && r.answer && Array.isArray(r.sources) && r.sources.length) {
       return {
         product: product.name, answered: true, text: plain(r.answer).trim(),
