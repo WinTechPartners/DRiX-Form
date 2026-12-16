@@ -71,6 +71,7 @@ function makePipeline({ store, callModule, send, forms, env = process.env, log =
     const s = await send({ to: cfg.notify, subject: brief.subject, html: brief.html, text: brief.text, replyTo: rec.form.email });
     rec.brief_email = { sent: !!s.ok, error: s.error };
     rec.state = s.ok ? 'done' : 'done_email_failed';
+    log(`[form ${id}] ${rec.state} ack=${JSON.stringify(meta)} brief=${JSON.stringify(rec.brief_email)} errors=${JSON.stringify(errors)}`);
     store.save(rec);
     return rec;
   }
