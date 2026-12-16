@@ -91,10 +91,10 @@ function makePipeline({ store, callModule, send, forms, tde = makeTde(), env = p
       R.company = company; R.cards.industry = ind; R.cards.subindustry = sub; R.cards.role = role;
       // TDE sometimes has no sub-industry. Company research already knows whether the company is a regulated bank,
       // so name the sub-industry from that (an input to the module, never a change to it) and run it afterwards.
-      if (!subindustry && company?.package?.isBankRegulated) {
+      if (!subindustry && (company?.package?.isBankRegulated || /bank/i.test(industry || ''))) {
         const emp = Number(p.employee_estimate) || null;
         subindustry = emp && emp > 1000 ? 'Regional banking' : 'Community banking';
-        R.subindustry_basis = `TDE had no sub-industry; company research found a regulated bank (FDIC), so "${subindustry}" was used`;
+        R.subindustry_basis = `TDE had no sub-industry; TDE lists the industry as banking${company?.package?.isBankRegulated ? ' and company research found an FDIC record' : ''}, so "${subindustry}" was used`;
         R.inputs.subindustry = subindustry;
         R.cards.subindustry = await timed('subindustry-research', () => callModule('subindustry-research', { entity: subindustry }, { timeoutMs: 150000 }));
       }

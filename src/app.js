@@ -19,7 +19,7 @@ function loadForms(env, file = path.join(__dirname, '..', 'forms.json')) {
   return forms;
 }
 
-function makeApp({ forms, store, pipeline, env = process.env, log = console.log }) {
+function makeApp({ forms, store, pipeline, tde = null, env = process.env, log = console.log }) {
   const origins = String(env.FORM_ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
   const hits = new Map(); // ip -> [timestamps]
   const overLimit = (ip) => {
@@ -54,6 +54,11 @@ function makeApp({ forms, store, pipeline, env = process.env, log = console.log 
       }
       if (url.pathname === '/healthz') return send(200, { ok: true });
       let m;
+      // Diagnosis only: what TDE holds for a site. Needs the module bearer key.
+      if (req.method === 'GET' && tde && env.MODULE_API_KEY && (m = url.pathname.match(/^\/api\/diag\/tde\/([a-z0-9.-]+)$/))) {
+        if (req.headers.authorization !== `Bearer ${env.MODULE_API_KEY}`) return send(401, { error: 'unauthorized' });
+        return send(200, await tde.inspect(m[1], url.searchParams.get('q') || ''));
+      }
       if (req.method === 'GET' && (m = url.pathname.match(/^\/(?:f\/([a-z0-9_-]+))?$/))) {
         const key = m[1] || defaultKey;
         return forms[key] ? send(200, formPage(key, forms[key]), 'text/html; charset=utf-8') : send(404, { error: 'no such form' });
