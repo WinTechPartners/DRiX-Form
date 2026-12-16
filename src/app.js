@@ -1,0 +1,95 @@
+'use strict';
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { validate } = require('./validate');
+const { companyDomain } = require('./util');
+const { formPage } = require('./page');
+
+const MAX_BODY = 20 * 1024;
+
+function loadForms(env, file = path.join(__dirname, '..', 'forms.json')) {
+  const forms = JSON.parse(fs.readFileSync(file, 'utf8'));
+  for (const [k, cfg] of Object.entries(forms)) {
+    const override = env[`FORM_NOTIFY_${k.toUpperCase()}`];
+    if (override) cfg.notify = override.split(',').map((s) => s.trim()).filter(Boolean);
+  }
+  return forms;
+}
+
+function makeApp({ forms, store, pipeline, env = process.env, log = console.log }) {
+  const origins = String(env.FORM_ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const hits = new Map(); // ip -> [timestamps]
+  const overLimit = (ip) => {
+    const now = Date.now(); const a = (hits.get(ip) || []).filter((t) => now - t < 3600e3);
+    a.push(now); hits.set(ip, a);
+    if (hits.size > 5000) for (const [k, v] of hits) if (!v.some((t) => now - t < 3600e3)) hits.delete(k);
+    return a.length > Number(env.FORM_IP_PER_HOUR || 10);
+  };
+  const defaultKey = Object.keys(forms)[0];
+  const inFlight = new Set();
+
+  async function readBody(req) {
+    let raw = '';
+    for await (const c of req) { raw += c; if (raw.length > MAX_BODY) throw Object.assign(new Error('too large'), { code: 413 }); }
+    if ((req.headers['content-type'] || '').includes('application/x-www-form-urlencoded')) return Object.fromEntries(new URLSearchParams(raw));
+    return raw ? JSON.parse(raw) : {};
+  }
+
+  const server = http.createServer(async (req, res) => {
+    const origin = req.headers.origin;
+    const send = (code, body, type = 'application/json') => {
+      const h = { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
+      if (origin && origins.includes(origin)) { h['Access-Control-Allow-Origin'] = origin; h.Vary = 'Origin'; }
+      if (type.startsWith('text/html')) h['Content-Security-Policy'] = `default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'self' ${origins.join(' ')}`;
+      res.writeHead(code, h); res.end(type === 'application/json' ? JSON.stringify(body) : body);
+    };
+    const url = new URL(req.url, 'http://x');
+    try {
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204, { 'Access-Control-Allow-Origin': origins.includes(origin) ? origin : '', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', Vary: 'Origin' });
+        return res.end();
+      }
+      if (url.pathname === '/healthz') return send(200, { ok: true });
+      let m;
+      if (req.method === 'GET' && (m = url.pathname.match(/^\/(?:f\/([a-z0-9_-]+))?$/))) {
+        const key = m[1] || defaultKey;
+        return forms[key] ? send(200, formPage(key, forms[key]), 'text/html; charset=utf-8') : send(404, { error: 'no such form' });
+      }
+      if (req.method === 'POST' && (m = url.pathname.match(/^\/api\/submit\/([a-z0-9_-]+)$/))) {
+        const key = m[1];
+        if (!forms[key]) return send(404, { error: 'no such form' });
+        const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+        if (overLimit(ip)) return send(429, { error: 'Too many requests. Please try again later.' });
+        const v = validate(await readBody(req));
+        // A bot gets the same friendly answer as a person, and nothing happens.
+        if (v.spam) return send(202, { id: 'ok', message: forms[key].thanks });
+        if (!v.ok) return send(400, { errors: v.errors });
+        // One inbox cannot be used to make us send mail to a stranger over and over.
+        if (store.countByEmail(v.value.email, 24 * 3600e3) >= Number(env.FORM_EMAIL_PER_DAY || 2)) {
+          return send(202, { id: 'ok', message: forms[key].thanks });
+        }
+        const rec = store.save({ id: pipeline.newId(), form_key: key, state: 'received', created_at: new Date().toISOString(), form: v.value, domain: companyDomain(v.value.email), chat: null });
+        const job = pipeline.run(rec.id).catch((e) => { log(`[form ${rec.id}] failed: ${e.stack || e.message}`); const r = store.get(rec.id); r.state = 'failed'; r.error = e.message; store.save(r); }).finally(() => inFlight.delete(job));
+        inFlight.add(job);
+        return send(202, { id: rec.id, message: forms[key].thanks });
+      }
+      if (req.method === 'GET' && (m = url.pathname.match(/^\/api\/submissions\/(frm_[a-f0-9]+)\/status$/))) {
+        const r = store.get(m[1]);
+        return r ? send(200, { state: r.state }) : send(404, { error: 'not found' });
+      }
+      // v2: the text SMA chat bot, prepared with the product/solution KB and partner KB. Reserved.
+      if (url.pathname.startsWith('/api/chat/')) return send(501, { error: 'The chat bot is planned for v2.' });
+      return send(404, { error: 'not found' });
+    } catch (e) {
+      if (e.code === 413) return send(413, { error: 'too large' });
+      if (e instanceof SyntaxError) return send(400, { error: 'invalid JSON' });
+      log(`[form] ${e.stack || e.message}`);
+      return send(500, { error: 'Something went wrong.' });
+    }
+  });
+  server.drain = () => Promise.allSettled([...inFlight]);
+  return server;
+}
+
+module.exports = { makeApp, loadForms };

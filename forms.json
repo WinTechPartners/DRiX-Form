@@ -1,0 +1,16 @@
+{
+  "rain": {
+    "title": "Request partner pricing",
+    "seller": {
+      "name": "Rain Networks",
+      "site": "rainnetworks.com",
+      "about": "Rain Networks is a value-added cybersecurity distributor in the United States and Canada. It sells to MSPs, technical consulting firms, computer repair shops, OEM hardware providers and retail computer stores, who resell to their own customers."
+    },
+    "labels": {
+      "product": "Product or solution you are asking about",
+      "notes": "What are you looking for?"
+    },
+    "notify": ["support@rainnetworks.com"],
+    "thanks": "Thank you. A confirmation is on its way to your inbox."
+  }
+}
