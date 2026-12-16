@@ -304,7 +304,7 @@ async function getBuyingCommittee(companyName, domain, industry, solutionCategor
           'X-Title': 'DRiX Company Intel',
         },
         body: JSON.stringify({
-          model: modelId || process.env.OPENROUTER_MODEL_ID || 'google/gemini-2.5-flash', // Fast model for structured committee generation
+          model: 'google/gemini-2.5-flash', // Fast model for structured committee generation
           messages: [
             { role: 'system', content: 'You generate structured buying committee intelligence. Return JSON only, no markdown.' },
             { role: 'user', content: prompt },
@@ -402,7 +402,7 @@ async function synthesizeDealSignals(companyName, emailSecurity, financial, tech
         'X-Title': 'DRiX Company Intel',
       },
         body: JSON.stringify({
-          model: modelId || process.env.OPENROUTER_MODEL_ID || 'google/gemini-2.5-flash',
+          model: 'google/gemini-2.5-flash',
           messages: [
             { role: 'system', content: 'You are a B2B sales intelligence synthesizer. Return JSON only.' },
             { role: 'user', content: prompt },

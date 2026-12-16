@@ -1,77 +1,130 @@
 'use strict';
 const crypto = require('crypto');
-const { companyDomain, capped } = require('./util');
+const { companyDomain } = require('./util');
 const { buildInMeantime } = require('./inmeantime');
 const { renderAck, renderBrief } = require('./emails');
+const { makeTde } = require('./tde');
 
 const newId = () => `frm_${crypto.randomBytes(9).toString('hex')}`;
+const band = (n) => (!n ? 'unknown size' : n <= 50 ? '1-50 employees' : n <= 200 ? '51-200 employees' : n <= 1000 ? '201-1000 employees' : 'over 1000 employees');
 
 /**
- * What happens on submit. The caller has already answered the visitor, so nothing here blocks them.
+ * What happens on submit. The visitor is answered before any of this runs.
  *
- *   lane A (fast): sma answers the question from TDE -> acknowledgement email to the customer
- *   lane B (slow): company-research -> pain-points -> question-blocks
- *   then: one email to the seller's team with the research and a copy of the acknowledgement
+ * Every DRiX module is called exactly as built, with the input its contract names, and what it
+ * returns is stored and shown untouched. This file only sequences them and passes one module's
+ * output to the next, the way DRiX Engage does.
  *
- * Every step records its own error and the run carries on. Lane A never waits on lane B.
- * v2 text SMA chat bot: `rec.chat` is reserved; the bot would be offered from the acknowledgement
- * and read the same TDE collections. Not built.
+ *   lane A  sma (TDE only) -> acknowledgement email to the customer
+ *   lane B  TDE company profile (builds the company's atoms; gives industry, sub-industry, size)
+ *           then in parallel: company-research, industry-research, subindustry-research,
+ *             role-research, solution-research
+ *           then pain-points for company, sub-industry, industry and role (in parallel)
+ *           then brief -> strategy (the module's own top pick) -> question-blocks
+ *   then    one email to the seller's team with every layer, per-step timings, and a copy of the
+ *           acknowledgement
+ *
+ * Every step records its error and the run carries on. The text SMA chat bot is v2: rec.chat.
  */
-function makePipeline({ store, callModule, send, forms, env = process.env, log = console.log }) {
+function makePipeline({ store, callModule, send, forms, tde = makeTde(), env = process.env, log = console.log, now = Date.now }) {
   async function run(id) {
     const rec = store.get(id);
     const cfg = forms[rec.form_key];
-    const t0 = Date.now();
+    const T0 = now();
     const errors = {};
+    const steps = [];
     rec.state = 'running'; store.save(rec);
-    const note = (k) => (e) => { errors[k] = e.message; log(`[form ${id}] ${k}: ${e.message}`); };
+
+    const timed = async (name, fn) => {
+      const start = now() - T0;
+      try { const v = await fn(); steps.push({ name, start_ms: start, ms: now() - T0 - start, ok: true }); return v; }
+      catch (e) { errors[name] = e.message; log(`[form ${id}] ${name}: ${e.message}`); steps.push({ name, start_ms: start, ms: now() - T0 - start, ok: false, error: e.message }); return null; }
+    };
+    const known = (cfg.products || []).find((x) => x.name.toLowerCase() === String(rec.form.product || '').toLowerCase()) || null;
 
     // lane A
     const laneA = (async () => {
-      const inMeantime = await buildInMeantime(rec.form, callModule, (m) => log(`[form ${id}] ${m}`), cfg.products || []);
-      const ack = renderAck({ form: rec.form, seller: cfg.seller, inMeantime });
-      const out = { in_meantime: inMeantime.answered, subject: ack.subject };
+      const inMeantime = await timed('sma (in the meantime)', () => buildInMeantime(rec.form, callModule, (m) => log(`[form ${id}] ${m}`), cfg.products || []));
+      const ack = renderAck({ form: rec.form, seller: cfg.seller, inMeantime: inMeantime || { answered: false } });
+      const out = { in_meantime: !!inMeantime?.answered, subject: ack.subject, ready_ms: now() - T0 };
       if (String(env.CUSTOMER_EMAIL || '').toLowerCase() === 'off') { out.sent = false; out.error = 'customer email is switched off'; }
       else {
-        const r = await send({ to: rec.form.email, subject: ack.subject, html: ack.html, text: ack.text, replyTo: cfg.notify[0] });
-        out.sent = !!r.ok; if (!r.ok) out.error = r.error;
+        const r = await timed('customer email', () => send({ to: rec.form.email, subject: ack.subject, html: ack.html, text: ack.text, replyTo: cfg.notify[0] }).then((x) => { if (!x.ok) throw new Error(x.error); return x; }));
+        out.sent = !!r; if (!r) out.error = errors['customer email'];
       }
+      out.done_ms = now() - T0;
       return { ack, meta: out };
     })();
 
     // lane B
     const laneB = (async () => {
-      const r = {};
-      const co = rec.domain
-        ? await capped(callModule('company-research', { domain: rec.domain, companyName: rec.form.company }, { timeoutMs: 120000 }), 125000, note('company'))
-        : null;
-      r.company = co;
-      if (rec.domain) {
-        const pains = await capped(callModule('pain-points', { level: 'company', entity: rec.domain }, { timeoutMs: 90000 }), 95000, note('pains'));
-        r.pains = pains?.findings || [];
-        if (pains && pains.status && pains.status !== 'ok') r.pains_status = pains.status;
+      const R = { cards: {}, pains: {}, tde: null };
+      if (!rec.domain) { errors.company = 'The email is a personal address. A company domain is never guessed from the company name.'; return R; }
+
+      const prof = await timed('TDE company profile', () => tde.companyProfile(rec.domain, rec.form.company));
+      const p = prof?.profile || {};
+      R.tde = prof && { profile: p, atom_count: prof.atoms.length, warm: prof.warm, source: prof.source };
+      const industry = p.industry || null, subindustry = p.subindustry || p.sub_industry || null;
+      const lead = (p.leadership || []).find((x) => x?.name && rec.form.name && x.name.toLowerCase() === rec.form.name.toLowerCase());
+      const title = lead?.title || known?.likely_role || 'Head of IT or Security';
+      R.role_basis = lead ? `${rec.form.name} is listed as ${lead.title}` : `assumed from the product asked about (${known ? known.category : 'no listed vendor'}); the form does not ask for a title`;
+      const roleEntity = `${title}|${industry || 'unknown industry'}|${band(Number(p.employee_estimate) || null)}`;
+      R.inputs = { industry, subindustry, role: roleEntity };
+
+      const [company, ind, sub, role, solution] = await Promise.all([
+        timed('company-research', () => callModule('company-research', { domain: rec.domain, companyName: rec.form.company }, { timeoutMs: 150000 })),
+        industry ? timed('industry-research', () => callModule('industry-research', { entity: industry }, { timeoutMs: 150000 })) : null,
+        subindustry ? timed('subindustry-research', () => callModule('subindustry-research', { entity: subindustry }, { timeoutMs: 150000 })) : null,
+        timed('role-research', () => callModule('role-research', { entity: roleEntity }, { timeoutMs: 150000 })),
+        known ? timed('solution-research', () => callModule('solution-research', { name: `${known.name} ${known.category}`, url: `https://${known.domain}`, category: known.category }, { timeoutMs: 150000 })) : null,
+      ]);
+      R.company = company; R.cards.industry = ind; R.cards.subindustry = sub; R.cards.role = role; R.solution = solution;
+      if (!industry) errors['industry-research'] = 'TDE gave no industry for this company';
+      if (!subindustry) errors['subindustry-research'] = 'TDE gave no sub-industry for this company';
+
+      const painIn = (level, entity) => ({ level, entity, cards: R.cards, inputs: { level, role: roleEntity } });
+      const [pc, ps, pi, pr] = await Promise.all([
+        timed('pain-points company', () => callModule('pain-points', painIn('company', rec.domain), { timeoutMs: 150000 })),
+        subindustry ? timed('pain-points subindustry', () => callModule('pain-points', painIn('subindustry', subindustry), { timeoutMs: 150000 })) : null,
+        industry ? timed('pain-points industry', () => callModule('pain-points', painIn('industry', industry), { timeoutMs: 150000 })) : null,
+        timed('pain-points role', () => callModule('pain-points', painIn('role', roleEntity), { timeoutMs: 150000 })),
+      ]);
+      R.pains = { company: pc, subindustry: ps, industry: pi, role: pr };
+
+      const briefCards = { company: pc, role: R.cards.role, subindustry: R.cards.subindustry, industry: R.cards.industry };
+      R.brief = await timed('brief', () => callModule('brief', { cards: briefCards, strategyCount: 5 }, { timeoutMs: 30000 }));
+
+      const grouped = {};
+      for (const [lvl, key] of [['company', 'company_pain'], ['subindustry', 'subindustry_pain'], ['industry', 'industry_pain'], ['role', 'role_pain']]) {
+        const c = R.pains[lvl]; if (c?.findings?.length) grouped[key] = c.findings.map((f) => { const { level, ...pain } = f.data || {}; return { ...pain, sources: f.sources }; });
       }
-      const painGroups = { company_pain: (r.pains || []).map((p) => p.data).filter(Boolean) };
-      const qb = await capped(callModule('question-blocks', {
-        customer: { atoms: co?.intelAtoms || [], summary: co?.accountSummary || '' },
-        solutionIntel: { product: rec.form.product || null, asked: rec.form.notes || null },
-        painGroups,
-        chosenStrategy: { title: rec.form.product || 'What they asked about', explanation: rec.form.notes, customer_pain: rec.form.notes, target_persona: 'General' },
-        customerName: rec.form.company, customerWebsite: rec.domain ? `https://${rec.domain}` : null,
-      }, { timeoutMs: 120000 }), 125000, note('questions'));
-      r.questions = Array.isArray(qb?.questions) ? qb.questions : [];
-      return r;
+      const customer = { name: rec.form.company, summary: p.description || p.summary || '', atoms: prof?.atoms || [] };
+      const solutionIntel = solution?.text || solution || null;
+      R.strategy = await timed('strategy', () => callModule('strategy', {
+        input: { customer, solution: solutionIntel, pains: grouped, how_we_got_this_contact: `Filled in the ${cfg.seller.name} web form asking about ${rec.form.product || 'a solution'}: ${rec.form.notes}`, ...(rec.form.product ? { rep_wants_to_pitch: rec.form.product } : {}) },
+        strategy_mix: R.brief?.strategy_mix, flowMode: 'default',
+      }, { timeoutMs: 180000 }));
+      const all = R.strategy?.strategies || [];
+      const chosen = all.find((s) => s.id === R.strategy?.top_pick_id) || all[0] || null;
+      R.chosen = chosen;
+      if (chosen) {
+        R.questions = await timed('question-blocks', () => callModule('question-blocks', {
+          customer, solutionIntel, painGroups: grouped, chosenStrategy: chosen,
+          customerName: rec.form.company, customerWebsite: `https://${rec.domain}`, industryName: industry,
+        }, { timeoutMs: 180000 }));
+      } else errors['question-blocks'] = 'No strategy came back, so there is no angle to write questions for.';
+      return R;
     })();
 
     const [{ ack, meta }, research] = await Promise.all([laneA, laneB]);
     rec.ack = meta;
     rec.research = { ...research, errors };
-    rec.timings = { total: Date.now() - t0 };
+    rec.timings = { total_ms: now() - T0, ack_ready_ms: meta.ready_ms, steps };
     const brief = renderBrief({ rec, seller: cfg.seller, ack });
     const s = await send({ to: cfg.notify, subject: brief.subject, html: brief.html, text: brief.text, replyTo: rec.form.email });
     rec.brief_email = { sent: !!s.ok, error: s.error };
     rec.state = s.ok ? 'done' : 'done_email_failed';
-    log(`[form ${id}] ${rec.state} ack=${JSON.stringify(meta)} brief=${JSON.stringify(rec.brief_email)} errors=${JSON.stringify(errors)}`);
+    log(`[form ${id}] ${rec.state} total=${rec.timings.total_ms}ms ack_ready=${meta.ready_ms}ms ack=${JSON.stringify(meta)} brief=${JSON.stringify(rec.brief_email)} errors=${JSON.stringify(errors)} steps=${JSON.stringify(steps.map((x) => [x.name, x.ms, x.ok]))}`);
     store.save(rec);
     return rec;
   }

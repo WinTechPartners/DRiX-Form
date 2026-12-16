@@ -17,63 +17,93 @@
     "products": [
       {
         "name": "42Gears",
-        "domain": "42gears.com"
+        "domain": "42gears.com",
+        "likely_role": "Head of IT",
+        "category": "Unified Endpoint Management"
       },
       {
         "name": "Atera",
-        "domain": "atera.com"
+        "domain": "atera.com",
+        "likely_role": "IT Director",
+        "category": "RMM and IT Management"
       },
       {
         "name": "Barracuda",
-        "domain": "barracuda.com"
+        "domain": "barracuda.com",
+        "likely_role": "Head of IT or Security",
+        "category": "Email Security"
       },
       {
         "name": "Bitdefender",
-        "domain": "bitdefender.com"
+        "domain": "bitdefender.com",
+        "likely_role": "Head of IT or Security",
+        "category": "Endpoint Security"
       },
       {
         "name": "ESET",
-        "domain": "eset.com"
+        "domain": "eset.com",
+        "likely_role": "Head of IT or Security",
+        "category": "Endpoint Security"
       },
       {
         "name": "Guardz",
-        "domain": "guardz.com"
+        "domain": "guardz.com",
+        "likely_role": "Head of IT or Security",
+        "category": "Endpoint Security"
       },
       {
         "name": "Heimdal",
-        "domain": "heimdalsecurity.com"
+        "domain": "heimdalsecurity.com",
+        "likely_role": "Head of IT or Security",
+        "category": "Endpoint Security"
       },
       {
         "name": "Macrium",
-        "domain": "macrium.com"
+        "domain": "macrium.com",
+        "likely_role": "Head of IT",
+        "category": "Backup and Recovery"
       },
       {
         "name": "NINJIO",
-        "domain": "ninjio.com"
+        "domain": "ninjio.com",
+        "likely_role": "Head of IT or Security",
+        "category": "Security Awareness"
       },
       {
         "name": "Proofpoint",
-        "domain": "proofpoint.com"
+        "domain": "proofpoint.com",
+        "likely_role": "Head of IT or Security",
+        "category": "Email Security"
       },
       {
         "name": "Pulseway",
-        "domain": "pulseway.com"
+        "domain": "pulseway.com",
+        "likely_role": "IT Director",
+        "category": "RMM and IT Management"
       },
       {
         "name": "Redstor",
-        "domain": "redstor.com"
+        "domain": "redstor.com",
+        "likely_role": "Head of IT",
+        "category": "Backup and Recovery"
       },
       {
         "name": "Sendmarc",
-        "domain": "sendmarc.com"
+        "domain": "sendmarc.com",
+        "likely_role": "Head of IT or Security",
+        "category": "Email Authentication"
       },
       {
         "name": "Trustifi",
-        "domain": "trustifi.com"
+        "domain": "trustifi.com",
+        "likely_role": "Head of IT or Security",
+        "category": "Email Security"
       },
       {
         "name": "VIPRE",
-        "domain": "vipre.com"
+        "domain": "vipre.com",
+        "likely_role": "Head of IT or Security",
+        "category": "Endpoint Security"
       }
     ]
   }

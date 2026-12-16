@@ -26,7 +26,8 @@ function harness({ modules = {}, sendImpl, env = {} } = {}) {
   const send = sendImpl || (async (m) => { sent.push(m); return { ok: true }; });
   const forms = loadForms({ FORM_NOTIFY_RAIN: 'rain-team@example.com' });
   const store = makeStore(dir);
-  const pipeline = makePipeline({ store, callModule, send, forms, env, log: () => {} });
+  const tde = { companyProfile: async () => ({ profile: { industry: 'banking', subindustry: 'community banks', employee_estimate: 80, description: 'A bank.', leadership: [] }, atoms: [{ id: 'a1', text: 'x' }], warm: null }) };
+  const pipeline = makePipeline({ store, callModule, send, forms, tde, env, log: () => {} });
   const server = makeApp({ forms, store, pipeline, env: { FORM_ALLOWED_ORIGINS: 'https://rainnetworks.com', ...env }, log: () => {} });
   return { server, store, calls, sent };
 }
@@ -43,8 +44,14 @@ async function post(server, body, headers = {}) {
 const OK_MODULES = {
   sma: { answered: true, answer: 'DMARC enforcement means p=reject.\n\nStart with monitoring.', sources: [{ url: 'https://vendor.example/dmarc', quote: 'q', atom_id: 'a1' }] },
   'company-research': { accountSummary: 'Acme runs M365 with no DMARC.', dealSignals: ['No DMARC policy'], intelAtoms: [{ type: 'weakness', claim: 'x' }] },
-  'pain-points': { status: 'ok', findings: [{ claim: 'c', data: { title: 'Spoofable domain', description: 'No DMARC', evidence: 'DNS record' } }] },
-  'question-blocks': { questions: [{ question: 'How do you handle spoofing today?', purpose: 'opens' }] },
+  'pain-points': { status: 'ok', findings: [{ claim: 'c', data: { title: 'Spoofable domain', description: 'No DMARC', evidence: 'DNS record' }, sources: [{ url: 'https://s.example/a' }] }] },
+  'industry-research': { status: 'ok', findings: [{ claim: 'Banks face FFIEC exams', sources: [{ url: 'https://s.example/i' }] }] },
+  'subindustry-research': { status: 'ok', findings: [{ claim: 'Community banks run lean IT', sources: [{ url: 'https://s.example/s' }] }] },
+  'role-research': { status: 'ok', findings: [{ claim: 'Security heads answer to exams', sources: [{ url: 'https://s.example/r' }] }] },
+  'solution-research': { text: 'Guardz covers endpoints.', cached: false, sources: [] },
+  brief: { weights: { company: 0.5 }, strategy_mix: { company: 3 }, thin: [] },
+  strategy: { strategies: [{ id: 's1', title: 'Close the DMARC gap', target_persona: 'CISO' }], top_pick_id: 's1' },
+  'question-blocks': { questions: [{ stage: 'opening', question: 'How do you handle spoofing today?', purpose: 'opens', positive_responses: [{ response: 'We do not', next_step: 'Offer a scan' }], neutral_negative_responses: [{ response: 'Fine', pivot: 'Ask about exams' }] }] },
 };
 
 test('validation: missing fields, bad email, honeypot', () => {
@@ -64,7 +71,8 @@ test('happy path: two emails, ack is built from sma and copied into the team bri
   const h = harness({ modules: OK_MODULES });
   const r = await post(h.server, good);
   assert.equal(r.status, 202);
-  assert.deepEqual(h.calls.map((c) => c.name).sort(), ['company-research', 'pain-points', 'question-blocks', 'sma']);
+  for (const n of ['sma', 'company-research', 'industry-research', 'subindustry-research', 'role-research', 'pain-points', 'brief', 'strategy', 'question-blocks']) assert.ok(h.calls.some((c) => c.name === n), n);
+  assert.equal(h.calls.filter((c) => c.name === 'pain-points').length, 4, 'company, sub-industry, industry, role');
   assert.equal(h.sent.length, 2);
   const ack = h.sent.find((m) => [].concat(m.to)[0] === good.email);
   const brief = h.sent.find((m) => [].concat(m.to)[0] === 'rain-team@example.com');
@@ -73,6 +81,10 @@ test('happy path: two emails, ack is built from sma and copied into the team bri
   assert.match(ack.html, /vendor\.example\/dmarc/);
   assert.match(brief.html, /Spoofable domain/);
   assert.match(brief.html, /How do you handle spoofing/);
+  assert.match(brief.html, /We do not/, 'full question block, not flattened');
+  assert.match(brief.html, /Ask about exams/, 'pivots kept');
+  assert.match(brief.html, /Banks face FFIEC exams/);
+  assert.match(brief.html, /Acknowledgement ready/, 'timing');
   assert.match(brief.html, /In the meantime/, 'copy of the acknowledgement is inside the brief');
   assert.ok(!/[–—]/.test(ack.html + brief.html), 'no em or en dashes');
   assert.equal(h.store.get(r.body.id).state, 'done');
@@ -107,7 +119,7 @@ test('personal email: no company research, no guessed domain', async () => {
   await post(h.server, { ...good, email: 'dana@gmail.com' });
   assert.ok(!h.calls.some((c) => c.name === 'company-research' || c.name === 'pain-points'));
   const brief = h.sent.find((m) => [].concat(m.to)[0] === 'rain-team@example.com');
-  assert.match(brief.html, /do not guess a domain/);
+  assert.match(brief.html, /never guessed/);
 });
 
 test('HTML in the form is escaped in both emails', async () => {
