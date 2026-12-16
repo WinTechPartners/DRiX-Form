@@ -28,6 +28,18 @@ async function answerFor(form, product, callModule, log, wait = (ms) => new Prom
         sources: r.sources.filter((s) => /^https?:\/\//.test(s.url || '')).slice(0, 3).map((s) => ({ url: s.url, quote: plain(s.quote || '') })),
       };
     }
+    // Nothing in TDE speaks to their exact question, but TDE may hold the vendor's general material. Say what is
+    // known, cited, and say plainly what the person following up will confirm. Never fill the gap with guesses.
+    if (r && !r.answered && /does not answer/i.test(r.reason || '')) {
+      const g = await callModule('sma', { question: `What does ${product.name} do and who is it for?`, scope: 'vendor', entity: product.url || `https://${product.domain}` }, { timeoutMs: 60000 });
+      if (g && g.answered && g.answer && Array.isArray(g.sources) && g.sources.length) {
+        return {
+          product: product.name, answered: true, partial: true,
+          text: `${plain(g.answer).trim()}\n\nWhat we could not yet confirm from ${product.name}'s published material is the answer to your specific question, so the person following up will confirm that with you.`,
+          sources: g.sources.filter((x) => /^https?:\/\//.test(x.url || '')).slice(0, 3).map((x) => ({ url: x.url, quote: plain(x.quote || '') })),
+        };
+      }
+    }
     return { product: product.name, answered: false, reason: r?.reason || 'no cited answer in TDE' };
   } catch (e) {
     log(`in-the-meantime ${product.name}: ${e.message}`);

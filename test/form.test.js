@@ -191,3 +191,14 @@ test('each chosen vendor is looked up by its own site; several can be chosen; fr
   assert.equal(bad.status, 400);
   assert.ok(bad.body.errors.product);
 });
+
+test('TDE has the vendor but not the answer: a cited partial answer that says what is unconfirmed', async () => {
+  let n = 0;
+  const h = harness({ modules: { ...OK_MODULES, sma: (i) => { n++; return /What does/.test(i.question) ? { answered: true, answer: 'Guardz is a security platform for MSPs.', sources: [{ url: 'https://guardz.com', quote: 'q', atom_id: 'a1' }] } : { answered: false, sources: [], reason: 'the cited material does not answer that' }; } } });
+  await post(h.server, { ...good, products: ['Guardz'], email: 'p1@acme-msp.com' });
+  const ack = h.sent.find((m) => [].concat(m.to)[0] === 'p1@acme-msp.com');
+  assert.match(ack.html, /security platform for MSPs/);
+  assert.match(ack.html, /could not yet confirm/);
+  assert.match(ack.html, /guardz\.com/);
+  assert.equal(n, 2);
+});

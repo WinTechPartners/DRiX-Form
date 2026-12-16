@@ -126,7 +126,7 @@ function renderBrief({ rec, seller, ack, detailUrl }) {
   const chips = (f.products?.length ? f.products : [f.product]).filter(Boolean).map((x) => `<span style="display:inline-block;background:rgba(255,255,255,.18);border-radius:999px;padding:2px 10px;margin:0 6px 4px 0;font-size:13px">${esc(x)}</span>`).join('');
 
   const answers = (r.answers || []).map((a) => a.answered
-    ? card2(C.green, esc(a.product), `<div style="margin:0 0 6px;line-height:1.55">${esc(a.text)}</div>${small(a.sources.map((x) => `<a href="${esc(x.url)}" style="color:${C.blue}">${esc(x.url.replace(/^https?:\/\//, '').slice(0, 60))}</a>`).join(' &middot; '))}`)
+    ? card2(a.partial ? C.orange : C.green, esc(a.product) + (a.partial ? ` <span style="font-weight:400;font-size:12px;color:${C.orange}">partial: general product facts only, their exact question is not confirmed</span>` : ''), `<div style="margin:0 0 6px;line-height:1.55">${esc(a.text)}</div>${small(a.sources.map((x) => `<a href="${esc(x.url)}" style="color:${C.blue}">${esc(x.url.replace(/^https?:\/\//, '').slice(0, 60))}</a>`).join(' &middot; '))}`)
     : card2(C.orange, esc(a.product), small('TDE has nothing citable that answers this yet. Read the full brief before you speak to them.'))).join('');
 
   const pains = r.pains?.company?.findings || [];
