@@ -23,6 +23,8 @@ const { callLLMText } = require('@drix/llm');
 const { TDE, tde, tdeConfigured, cacheGet, cachePut } = require('@drix/tde');
 const { page } = require('@drix/fetch');
 const { evidenceFromAtoms } = require('./fit-evidence');
+
+const MIN_TEXT = 200; // same floor as packages/tde results.js: thinner than this is not cached
 const RESEARCH_VERSION='portfolio-evidence-v2';
 
 const squash = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
