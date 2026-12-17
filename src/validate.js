@@ -1,6 +1,12 @@
 'use strict';
 const { oneLine } = require('./util');
 
+// "https://www.Acme.com/about" -> "acme.com". Anything that is not a plain hostname is rejected, never guessed at.
+function siteHost(v) {
+  const t = oneLine(v).toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/^www\./, '').split(/[/?#]/)[0].replace(/:\d+$/, '');
+  return /^(?=.{3,120}$)([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(t) ? t : '';
+}
+
 const EMAIL = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/;
 const LIMITS = { name: 120, email: 254, company: 160, product: 200, notes: 2000 };
 
@@ -14,9 +20,12 @@ function validate(body, products = []) {
     company: oneLine(b.company).slice(0, LIMITS.company),
     product: oneLine(b.product_pick && b.product_pick !== '__other' ? b.product_pick : b.product).slice(0, LIMITS.product),
     products: [],
+    end_customer_name: oneLine(b.end_customer_name).slice(0, LIMITS.company),
+    end_customer_domain: siteHost(b.end_customer_site),
     notes: String(b.notes ?? '').replace(/\r/g, '').trim().slice(0, LIMITS.notes),
   };
   const errors = {};
+  if (oneLine(b.end_customer_site) && !value.end_customer_domain) errors.end_customer_site = 'That does not look like a website address. Try something like acme.com.';
   if (products.length) {
     // The vendors are a closed list: each one carries its own site, so the research never has to guess it.
     const asked = [].concat(b.products ?? b.product_pick ?? []).map((x) => oneLine(x).toLowerCase());

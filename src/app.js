@@ -82,7 +82,7 @@ function makeApp({ forms, store, pipeline, tde = null, env = process.env, log = 
         if (store.countByEmail(v.value.email, 24 * 3600e3) >= Number(env.FORM_EMAIL_PER_DAY || 2)) {
           return send(202, { id: 'ok', message: forms[key].thanks });
         }
-        const rec = store.save({ id: pipeline.newId(), form_key: key, state: 'received', created_at: new Date().toISOString(), form: v.value, domain: companyDomain(v.value.email), chat: null });
+        const rec = store.save({ id: pipeline.newId(), form_key: key, state: 'received', created_at: new Date().toISOString(), form: v.value, partner_domain: companyDomain(v.value.email), domain: (v.value.end_customer_name || v.value.end_customer_domain) ? (v.value.end_customer_domain || null) : companyDomain(v.value.email), chat: null });
         const job = pipeline.run(rec.id).catch((e) => { log(`[form ${rec.id}] failed: ${e.stack || e.message}`); const r = store.get(rec.id); r.state = 'failed'; r.error = e.message; store.save(r); }).finally(() => inFlight.delete(job));
         inFlight.add(job);
         return send(202, { id: rec.id, message: forms[key].thanks });

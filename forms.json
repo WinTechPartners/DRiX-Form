@@ -10,6 +10,7 @@
       "product": "Product or solution you are asking about",
       "notes": "What are you looking for?"
     },
+    "end_customer": true,
     "notify": [
       "support@rainnetworks.com"
     ],

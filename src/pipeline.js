@@ -40,6 +40,16 @@ function makePipeline({ store, callModule, send, forms, tde = makeTde(), env = p
       try { const v = await fn(); steps.push({ name, start_ms: start, ms: now() - T0 - start, ok: true }); return v; }
       catch (e) { errors[name] = e.message; log(`[form ${id}] ${name}: ${e.message}`); steps.push({ name, start_ms: start, ms: now() - T0 - start, ok: false, error: e.message }); return null; }
     };
+    // Who the research is about. A partner usually asks on behalf of an end customer; with none given it is the submitter's own company.
+    const hasEnd = !!(rec.form.end_customer_name || rec.form.end_customer_domain);
+    const target = { name: rec.form.end_customer_name || rec.form.company, domain: rec.domain };
+    // The partner themselves, described from their email domain (a work address only; never guessed from a name).
+    const partnerLane = (async () => {
+      if (!rec.partner_domain || rec.partner_domain === rec.domain) return null;
+      const pp = await timed('partner profile', () => tde.companyProfile(rec.partner_domain, rec.form.company, { maxWaitMs: 60000 }));
+      return pp && { domain: rec.partner_domain, profile: pp.profile || {}, atom_count: pp.atoms.length };
+    })();
+
     // The products they chose, each with its own vendor site from our list.
     const selected = (cfg.products || []).filter((x) => (rec.form.products || []).includes(x.name));
     // A vendor's own site has to be in TDE before anything can be said about it. Build it once, share it.
@@ -66,20 +76,25 @@ function makePipeline({ store, callModule, send, forms, tde = makeTde(), env = p
     // lane B
     const laneB = (async () => {
       const R = { cards: {}, pains: {}, tde: null };
-      if (!rec.domain) { errors.company = 'The email is a personal address. A company domain is never guessed from the company name.'; return R; }
+      if (!rec.domain) {
+        errors.company = hasEnd
+          ? `No website was given for ${target.name}, so it was not researched. A company's site is never guessed from its name.`
+          : 'The email is a personal address. A company site is never guessed from the company name.';
+        return R;
+      }
 
-      const prof = await timed('TDE company profile', () => tde.companyProfile(rec.domain, rec.form.company));
+      const prof = await timed('company profile', () => tde.companyProfile(rec.domain, target.name));
       const p = prof?.profile || {};
       R.tde = prof && { profile: p, atom_count: prof.atoms.length, warm: prof.warm, source: prof.source };
       const industry = p.industry || null; let subindustry = p.subindustry || p.sub_industry || null;
-      const lead = (p.leadership || []).find((x) => x?.name && rec.form.name && x.name.toLowerCase() === rec.form.name.toLowerCase());
+      const lead = hasEnd ? null : (p.leadership || []).find((x) => x?.name && rec.form.name && x.name.toLowerCase() === rec.form.name.toLowerCase());
       const title = lead?.title || selected[0]?.likely_role || 'Head of IT or Security';
       R.role_basis = lead ? `${rec.form.name} is listed as ${lead.title}` : `assumed from the product asked about (${selected.length ? selected.map((x) => x.category).join(', ') : 'no product chosen'}); the form does not ask for a title`;
       const roleEntity = `${title}|${industry || 'unknown industry'}|${band(Number(p.employee_estimate) || null)}`;
       R.inputs = { industry, subindustry, role: roleEntity };
 
       const [company, ind, sub, role] = await Promise.all([
-        timed('company-research', () => callModule('company-research', { domain: rec.domain, companyName: rec.form.company }, { timeoutMs: 150000 })),
+        timed('company-research', () => callModule('company-research', { domain: rec.domain, companyName: target.name }, { timeoutMs: 150000 })),
         industry ? timed('industry-research', () => callModule('industry-research', { entity: industry }, { timeoutMs: 150000 })) : null,
         subindustry ? timed('subindustry-research', () => callModule('subindustry-research', { entity: subindustry }, { timeoutMs: 150000 })) : null,
         timed('role-research', () => callModule('role-research', { entity: roleEntity }, { timeoutMs: 150000 })),
@@ -94,12 +109,12 @@ function makePipeline({ store, callModule, send, forms, tde = makeTde(), env = p
       if (!subindustry && (company?.package?.isBankRegulated || /bank/i.test(industry || ''))) {
         const emp = Number(p.employee_estimate) || null;
         subindustry = emp && emp > 1000 ? 'Regional banking' : 'Community banking';
-        R.subindustry_basis = `TDE had no sub-industry; TDE lists the industry as banking${company?.package?.isBankRegulated ? ' and company research found an FDIC record' : ''}, so "${subindustry}" was used`;
+        R.subindustry_basis = `No sub-industry was on file; the industry is banking${company?.package?.isBankRegulated ? ' and the bank-regulator lookup found a record' : ''}, so "${subindustry}" was used`;
         R.inputs.subindustry = subindustry;
         R.cards.subindustry = await timed('subindustry-research', () => callModule('subindustry-research', { entity: subindustry }, { timeoutMs: 150000 }));
       }
-      if (!industry) errors['industry-research'] = 'TDE gave no industry for this company';
-      if (!subindustry) errors['subindustry-research'] = 'TDE gave no sub-industry for this company';
+      if (!industry) errors['industry-research'] = 'No industry on file for this company';
+      if (!subindustry) errors['subindustry-research'] = 'No sub-industry on file for this company';
 
       const painIn = (level, entity) => ({ level, entity, cards: R.cards, inputs: { level, role: roleEntity } });
       const [pc, ps, pi, pr] = await Promise.all([
@@ -117,14 +132,14 @@ function makePipeline({ store, callModule, send, forms, tde = makeTde(), env = p
       for (const [lvl, key] of [['company', 'company_pain'], ['subindustry', 'subindustry_pain'], ['industry', 'industry_pain'], ['role', 'role_pain']]) {
         const c = R.pains[lvl]; if (c?.findings?.length) grouped[key] = c.findings.map((f) => { const { level, ...pain } = f.data || {}; return { ...pain, sources: f.sources }; });
       }
-      const customer = { name: rec.form.company, summary: p.description || p.summary || '', atoms: prof?.atoms || [] };
+      const customer = { name: target.name, summary: p.description || p.summary || '', atoms: prof?.atoms || [] };
       // One strategy and one set of question blocks per product they chose.
       R.byProduct = await Promise.all(selected.map(async (x, i) => {
         const solution = solutions[i];
         const solutionIntel = solution?.text || solution || null;
         const out = { name: x.name, domain: x.domain, solution };
         out.strategy = await timed(`strategy ${x.name}`, () => callModule('strategy', {
-          input: { customer, solution: solutionIntel, pains: grouped, how_we_got_this_contact: `Filled in the ${cfg.seller.name} web form asking about ${x.name}: ${rec.form.notes || 'no notes'}`, rep_wants_to_pitch: x.name },
+          input: { customer, solution: solutionIntel, pains: grouped, how_we_got_this_contact: `${rec.form.name} at ${rec.form.company}${hasEnd ? ', a partner of ' + cfg.seller.name + ',' : ''} filled in the ${cfg.seller.name} web form${hasEnd ? ' for their customer ' + target.name : ''} asking about ${x.name}: ${rec.form.notes || 'no notes'}`, rep_wants_to_pitch: x.name },
           strategy_mix: R.brief?.strategy_mix, flowMode: 'default',
         }, { timeoutMs: 180000 }));
         const all = out.strategy?.strategies || [];
@@ -132,7 +147,7 @@ function makePipeline({ store, callModule, send, forms, tde = makeTde(), env = p
         if (out.chosen) {
           out.questions = await timed(`question-blocks ${x.name}`, () => callModule('question-blocks', {
             customer, solutionIntel, painGroups: grouped, chosenStrategy: out.chosen,
-            customerName: rec.form.company, customerWebsite: `https://${rec.domain}`, industryName: industry,
+            customerName: target.name, customerWebsite: `https://${rec.domain}`, industryName: industry,
           }, { timeoutMs: 180000 }));
         } else errors[`question-blocks ${x.name}`] = 'No strategy came back, so there is no angle to write questions for.';
         return out;
@@ -142,6 +157,8 @@ function makePipeline({ store, callModule, send, forms, tde = makeTde(), env = p
 
     const [{ ack, meta, answers }, research] = await Promise.all([laneA, laneB]);
     research.answers = answers;
+    research.partner = await partnerLane;
+    research.target = target; research.has_end_customer = hasEnd;
     rec.ack = meta;
     rec.research = { ...research, errors };
     rec.timings = { total_ms: now() - T0, ack_ready_ms: meta.ready_ms, steps };

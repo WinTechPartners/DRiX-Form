@@ -27,10 +27,11 @@ function harness({ modules = {}, sendImpl, env = {} } = {}) {
   const forms = loadForms({ FORM_NOTIFY_RAIN: 'rain-team@example.com' });
   const store = makeStore(dir);
   const warmed = [];
-  const tde = { warmAndWait: async (host) => { warmed.push(host); return { built: false, atoms: 30 }; }, companyProfile: async () => ({ profile: { industry: 'banking', subindustry: 'community banks', employee_estimate: 80, description: 'A bank.', leadership: [] }, atoms: [{ id: 'a1', text: 'x' }], warm: null }) };
+  const profiled = [];
+  const tde = { warmAndWait: async (host) => { warmed.push(host); return { built: false, atoms: 30 }; }, companyProfile: async (host) => { profiled.push(host); return ({ profile: { industry: 'banking', subindustry: 'community banks', employee_estimate: 80, description: 'A bank.', leadership: [] }, atoms: [{ id: 'a1', text: 'x' }], warm: null }); } };
   const pipeline = makePipeline({ store, callModule, send, forms, tde, env, log: () => {} });
   const server = makeApp({ forms, store, pipeline, env: { FORM_ALLOWED_ORIGINS: 'https://rainnetworks.com', ...env }, log: () => {} });
-  return { server, store, calls, sent, warmed };
+  return { server, store, calls, sent, warmed, profiled };
 }
 async function post(server, body, headers = {}) {
   await new Promise((r) => server.listen(0, r));
@@ -201,4 +202,36 @@ test('TDE has the vendor but not the answer: a cited partial answer that says wh
   assert.match(ack.html, /could not yet confirm/);
   assert.match(ack.html, /guardz\.com/);
   assert.equal(n, 2);
+});
+
+test('a partner asks for an end customer: the customer is researched, the partner is described, nobody sees "TDE"', async () => {
+  const h = harness({ modules: OK_MODULES });
+  const r = await post(h.server, { ...good, email: 'sam@msp-partner.com', company: 'MSP Partner', end_customer_name: 'NDBT', end_customer_site: 'https://www.NDBT.com/about' });
+  assert.equal(r.status, 202);
+  const co = h.calls.find((c) => c.name === 'company-research');
+  assert.equal(co.input.domain, 'ndbt.com');
+  assert.equal(co.input.companyName, 'NDBT');
+  assert.deepEqual(h.profiled.sort(), ['msp-partner.com', 'ndbt.com']);
+  const brief = h.sent.find((m) => [].concat(m.to)[0] === 'rain-team@example.com');
+  assert.match(brief.html, /The partner/);
+  assert.match(brief.html, /for their customer/);
+  assert.match(brief.subject, /for NDBT/);
+  await new Promise((rs) => h.server.listen(0, rs));
+  const page = await (await fetch(`http://127.0.0.1:${h.server.address().port}/r/${r.body.id}`)).text();
+  h.server.close();
+  assert.match(page, /The partner/);
+  for (const m of h.sent) assert.ok(!/\bTDE\b/.test(m.html + m.text), 'no TDE in emails');
+  assert.ok(!/\bTDE\b/.test(page), 'no TDE in the full brief');
+});
+
+test('end customer named without a website: not researched, never guessed; a bad site is a form error', async () => {
+  const h = harness({ modules: OK_MODULES });
+  await post(h.server, { ...good, email: 'sam@msp-partner.com', end_customer_name: 'NDBT' });
+  assert.ok(!h.calls.some((c) => c.name === 'company-research'));
+  const brief = h.sent.find((m) => [].concat(m.to)[0] === 'rain-team@example.com');
+  assert.match(brief.html, /No website was given for NDBT/);
+  const h2 = harness({ modules: OK_MODULES });
+  const bad = await post(h2.server, { ...good, end_customer_site: 'not a site' });
+  assert.equal(bad.status, 400);
+  assert.ok(bad.body.errors.end_customer_site);
 });

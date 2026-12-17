@@ -20,9 +20,9 @@ button[disabled]{opacity:.6;cursor:wait}.err{color:#b91c1c;font-size:13px;margin
 <form id="f" novalidate>
 <label for="name">Name</label><input id="name" name="name" autocomplete="name" maxlength="120" required><div class="err" data-for="name"></div>
 <label for="email">Work email</label><input id="email" name="email" type="email" autocomplete="email" maxlength="254" required><div class="err" data-for="email"></div>
-<label for="company">Company</label><input id="company" name="company" autocomplete="organization" maxlength="160" required><div class="err" data-for="company"></div>
+<label for="company">${cfg.end_customer ? 'Your company' : 'Company'}</label><input id="company" name="company" autocomplete="organization" maxlength="160" required><div class="err" data-for="company"></div>
 ${(cfg.products || []).length ? `<fieldset><legend>${esc(L.product || 'Products you are interested in')} (choose at least one)</legend>${cfg.products.map((x, i) => `<label class="opt"><input type="checkbox" name="products" value="${esc(x.name)}"> ${esc(x.name)}</label>`).join('')}</fieldset>` : '<label for="product">Product or solution</label><input id="product" name="product" maxlength="200">'}<div class="err" data-for="product"></div>
-<label for="notes">${esc(L.notes || 'Notes')}</label><textarea id="notes" name="notes" maxlength="2000"></textarea><div class="err" data-for="notes"></div>
+${cfg.end_customer ? `<label for="ecn">Your customer (the company this is for)</label><input id="ecn" name="end_customer_name" maxlength="160" placeholder="Optional, but it lets us research them"><div class="err" data-for="end_customer_name"></div><label for="ecs">Your customer's website</label><input id="ecs" name="end_customer_site" maxlength="120" placeholder="acme.com"><div class="err" data-for="end_customer_site"></div>` : ''}<label for="notes">${esc(L.notes || 'Notes')}</label><textarea id="notes" name="notes" maxlength="2000"></textarea><div class="err" data-for="notes"></div>
 <div class="hp" aria-hidden="true"><label>Leave blank<input name="website_url" tabindex="-1" autocomplete="off"></label></div>
 <button type="submit">Send</button><div class="err" id="top"></div>
 </form>

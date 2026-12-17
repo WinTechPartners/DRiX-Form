@@ -35,6 +35,8 @@ ${meantime}
 
 const { show, card, sec, fail } = require('./render');
 
+const target = (rec) => rec.research?.target || { name: rec.form.company, domain: rec.domain };
+const partnerFacts = (pt) => { const p = pt?.profile || {}; return { description: p.description || p.summary || p.one_liner, industry: p.industry, employees: p.employee_estimate || p.employee_range, location: [p.city, p.state, p.country].filter(Boolean).join(', '), products_services: p.products_services, target_customers: p.target_customers }; };
 const secs = (ms) => (ms == null ? 'n/a' : `${(ms / 1000).toFixed(1)}s`);
 
 /** The brief for the seller's team: every layer the modules returned, shown as returned. */
@@ -44,12 +46,12 @@ function renderDetail({ rec, seller, ack }) {
   const r = rec.research || {};
   const E = r.errors || {};
   const row = (k, v) => (v ? `<tr><td style="padding:2px 14px 2px 0;color:#6b7280">${esc(k)}</td><td>${esc(v)}</td></tr>` : '');
-  const subject = oneLine(plain(`New request: ${f.name} at ${f.company}${f.product ? ` (${f.product})` : ''}`)).slice(0, 200);
+  const subject = oneLine(plain(`New request: ${f.name} at ${f.company}${rec.research?.has_end_customer ? ` for ${target(rec).name}` : ''}${f.product ? ` (${f.product})` : ''}`)).slice(0, 200);
   const t = rec.timings || {};
   const err = (k, label) => (E[k] ? fail(`${label} did not complete: ${E[k]}`) : '');
 
   const tde = r.tde?.profile || {};
-  const profile = r.tde ? show({ description: tde.description || tde.summary, industry: tde.industry, subindustry: tde.subindustry || tde.sub_industry, employees: tde.employee_estimate || tde.employee_range, location: [tde.city, tde.state, tde.country].filter(Boolean).join(', '), products_services: tde.products_services, target_customers: tde.target_customers, leadership: tde.leadership, atoms_in_TDE: r.tde.atom_count }) : '';
+  const profile = r.tde ? show({ description: tde.description || tde.summary, industry: tde.industry, subindustry: tde.subindustry || tde.sub_industry, employees: tde.employee_estimate || tde.employee_range, location: [tde.city, tde.state, tde.country].filter(Boolean).join(', '), products_services: tde.products_services, target_customers: tde.target_customers, leadership: tde.leadership, facts_on_file: r.tde.atom_count }) : '';
   const co = r.company;
   const companyBody = co ? show({ accountSummary: co.accountSummary, dealSignals: co.dealSignals, complianceHooks: co.complianceHooks, criticalFindings: co.criticalFindings, emailSecurity: co.emailSecurity, financial: co.financial, techStack: co.techStack, orgSignals: co.orgSignals, buyingCommittee: co.buyingCommittee, isGreenfield: co.isGreenfield, isBankRegulated: co.isBankRegulated, isPubliclyTraded: co.isPubliclyTraded, hasAdvancedEmailSecurity: co.hasAdvancedEmailSecurity }) : '';
 
@@ -73,9 +75,10 @@ function renderDetail({ rec, seller, ack }) {
   const html = `<div ${WRAP}>
 <p style="margin:0 0 4px;color:#6b7280;font-size:13px">DRiX Form</p>
 <h2 style="margin:0 0 12px;font-size:20px">${esc(f.name)} at ${esc(f.company)}</h2>
-<table style="border-collapse:collapse;margin:0 0 12px">${row('Email', f.email)}${row('Company', f.company)}${row('Domain', rec.domain || 'unknown, personal email')}${row('Product / solution', f.product)}${row('Notes', f.notes)}${row('Received', rec.created_at)}</table>
+<table style="border-collapse:collapse;margin:0 0 12px">${row('Email', f.email)}${row('Company', f.company)}${row('Their customer', r.has_end_customer ? target(rec).name : '')}${row('Researched site', rec.domain || 'none (not guessed)')}${row('Product / solution', f.product)}${row('Notes', f.notes)}${row('Received', rec.created_at)}</table>
 ${sec('Timing', `<table style="border-collapse:collapse;margin:0 0 6px"><tr><td style="padding:1px 14px 1px 0"><strong>Acknowledgement ready</strong></td><td style="text-align:right;padding-right:14px"><strong>${secs(t.ack_ready_ms)}</strong></td><td></td></tr>${timingRows}<tr><td style="padding:4px 14px 1px 0"><strong>Total</strong></td><td style="text-align:right;padding-right:14px"><strong>${secs(t.total_ms)}</strong></td><td></td></tr></table>`)}
-${sec('The company', err('TDE company profile', 'TDE company profile') + err('company-research', 'Company research') + (E.company ? fail(E.company) : '') + `<h4 style="margin:10px 0 4px">What TDE knows</h4>${profile}<h4 style="margin:10px 0 4px">Company research</h4>${companyBody}`)}
+${sec('The partner', r.partner ? show(partnerFacts(r.partner)) : fail(E['partner profile'] || (rec.partner_domain ? 'The submitter is the company being researched.' : 'The email is a personal address, so the partner was not researched.')), rec.partner_domain || '')}
+${sec(r.has_end_customer ? 'The end customer' : 'The company', err('company profile', 'Company profile') + err('company-research', 'Company research') + (E.company ? fail(E.company) : '') + `<h4 style="margin:10px 0 4px">What we know</h4>${profile}<h4 style="margin:10px 0 4px">Company research</h4>${companyBody}`)}
 ${sec('Sub-industry', (r.subindustry_basis ? `<p style="margin:0 0 6px;color:#6b7280">${esc(r.subindustry_basis)}</p>` : '') + (r.cards?.subindustry ? card(r.cards.subindustry) : fail(E['subindustry-research'] || 'Not run.')), r.inputs?.subindustry)}
 ${sec('Industry', r.cards?.industry ? card(r.cards.industry) : fail(E['industry-research'] || 'Not run.'), r.inputs?.industry)}
 ${sec('The role', `<p style="margin:0 0 6px;color:#6b7280">${esc(r.role_basis || '')}</p>${r.cards?.role ? card(r.cards.role) : fail(E['role-research'] || 'Not run.')}`, r.inputs?.role)}
@@ -110,24 +113,25 @@ const firstSentences = (t, n = 2) => (String(plain(t || '')).match(/[^.!?]+[.!?]
 function dataFlags(rec) {
   const r = rec.research || {}; const E = r.errors || {}; const out = [];
   const ind = String(r.tde?.profile?.industry || '').toLowerCase();
-  if (/bank/.test(ind) && r.company && r.company.isBankRegulated === false) out.push(`TDE lists ${rec.form.company}'s industry as ${r.tde.profile.industry}, but company research found no FDIC record, so its "not a regulated bank" flag looks wrong. The lookup probably missed the legal name.`);
-  if (r.brief?.thin?.length) out.push(`These layers came back thin, so the pains lean on the company layer: ${r.brief.thin.join(', ')}. TDE builds them in the background, so the next request is richer.`);
+  if (/bank/.test(ind) && r.company && r.company.isBankRegulated === false) out.push(`Our research lists ${target(rec).name}'s industry as ${r.tde.profile.industry}, but the bank-regulator lookup found no record, so its "not a regulated bank" flag looks wrong. The lookup probably missed the legal name.`);
+  if (r.brief?.thin?.length) out.push(`These layers came back thin, so the pains lean on the company layer: ${r.brief.thin.join(', ')}. They keep building in the background, so the next request is richer.`);
+  if (r.has_end_customer && !rec.domain) out.push(`No website was given for ${target(rec).name}, so only the partner and the product were researched. Ask for their site and rerun.`);
   if (r.subindustry_basis) out.push(r.subindustry_basis + '.');
   if (r.role_basis) out.push(`The role is a guess: ${r.role_basis}.`);
   for (const [k, v] of Object.entries(E)) if (!/^pain-points|subindustry-research|industry-research/.test(k)) out.push(`${k} did not complete: ${v}`);
-  for (const a of r.answers || []) if (!a.answered) out.push(`TDE could not answer from ${a.product}'s own material (${a.reason || 'no cited atoms'}).`);
+  for (const a of r.answers || []) if (!a.answered) out.push(`We could not answer from ${a.product}'s own published material.`);
   return out;
 }
 
 function renderBrief({ rec, seller, ack, detailUrl }) {
   const f = rec.form; const r = rec.research || {}; const E = r.errors || {};
-  const subject = oneLine(plain(`New request: ${f.name} at ${f.company}${f.product ? ` (${f.product})` : ''}`)).slice(0, 200);
+  const subject = oneLine(plain(`New request: ${f.name} at ${f.company}${rec.research?.has_end_customer ? ` for ${target(rec).name}` : ''}${f.product ? ` (${f.product})` : ''}`)).slice(0, 200);
   const t = rec.timings || {};
   const chips = (f.products?.length ? f.products : [f.product]).filter(Boolean).map((x) => `<span style="display:inline-block;background:rgba(255,255,255,.18);border-radius:999px;padding:2px 10px;margin:0 6px 4px 0;font-size:13px">${esc(x)}</span>`).join('');
 
   const answers = (r.answers || []).map((a) => a.answered
     ? card2(a.partial ? C.orange : C.green, esc(a.product) + (a.partial ? ` <span style="font-weight:400;font-size:12px;color:${C.orange}">partial: general product facts only, their exact question is not confirmed</span>` : ''), `<div style="margin:0 0 6px;line-height:1.55">${esc(a.text)}</div>${small(a.sources.map((x) => `<a href="${esc(x.url)}" style="color:${C.blue}">${esc(x.url.replace(/^https?:\/\//, '').slice(0, 60))}</a>`).join(' &middot; '))}`)
-    : card2(C.orange, esc(a.product), small('TDE has nothing citable that answers this yet. Read the full brief before you speak to them.'))).join('');
+    : card2(C.orange, esc(a.product), small('We have nothing citable that answers this yet. Read the full brief before you speak to them.'))).join('');
 
   const pains = r.pains?.company?.findings || [];
   const painCards = pains.slice(0, 3).map((x) => {
@@ -154,11 +158,11 @@ function renderBrief({ rec, seller, ack, detailUrl }) {
   const html = `<div style="font-family:-apple-system,Segoe UI,Arial,sans-serif;font-size:15px;color:${C.ink};max-width:620px;margin:0 auto">
 <div style="background:linear-gradient(135deg,#1e3a8a,#7c3aed);color:#fff;border-radius:12px 12px 0 0;padding:18px 20px">
 <div style="font-size:12px;opacity:.8;letter-spacing:.08em;text-transform:uppercase">New request for ${esc(seller.name)}</div>
-<div style="font-size:22px;font-weight:700;margin:4px 0 8px">${esc(f.name)} at ${esc(f.company)}</div>${chips}
-<div style="font-size:13px;opacity:.9">${esc(f.email)}${rec.domain ? ` &middot; ${esc(rec.domain)}` : ''}</div></div>
+<div style="font-size:22px;font-weight:700;margin:4px 0 4px">${esc(f.name)} at ${esc(f.company)}</div>${r.has_end_customer ? `<div style="font-size:15px;margin:0 0 8px">for their customer <strong>${esc(target(rec).name)}</strong>${rec.domain ? ` (${esc(rec.domain)})` : ''}</div>` : ''}${chips}
+<div style="font-size:13px;opacity:.9">${esc(f.email)}${rec.partner_domain ? ` &middot; ${esc(rec.partner_domain)}` : ''}</div></div>
 <div style="border:1px solid #e2e8f0;border-top:0;border-radius:0 0 12px 12px;padding:6px 20px 20px">
 ${f.notes ? `${h(C.dim, 'What they asked')}<div style="background:${C.wash};border-radius:8px;padding:10px 14px;line-height:1.55">${esc(f.notes)}</div>` : ''}
-${h(C.green, 'The answer, from TDE')}${answers}
+${r.partner ? `${h(C.blue, 'The partner')}${card2(C.blue, esc(f.company) + ` <span style="font-weight:400;font-size:12px;color:${C.dim}">${esc(r.partner.domain)}</span>`, `<div style="line-height:1.5">${esc(firstSentences(partnerFacts(r.partner).description || 'No description is on file for them yet.', 2))}</div>${small([partnerFacts(r.partner).industry, partnerFacts(r.partner).employees ? partnerFacts(r.partner).employees + ' people' : '', partnerFacts(r.partner).location].filter(Boolean).map(esc).join(' &middot; '))}`)}` : ''}${h(C.green, 'What our research found')}${answers}
 ${h(C.purple, 'Their top pains')}${painCards}${more}
 ${products}
 ${flagBox}
