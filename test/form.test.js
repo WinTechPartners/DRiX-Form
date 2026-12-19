@@ -43,17 +43,11 @@ async function post(server, body, headers = {}) {
   return out;
 }
 
+// The `pipeline` module's result, taken from a real Engage build (cadence, pain, strategies, question blocks).
+const HYDRATED = require('./fixtures/hydrate.json');
 const OK_MODULES = {
   sma: { answered: true, answer: 'DMARC enforcement means p=reject.\n\nStart with monitoring.', sources: [{ url: 'https://vendor.example/dmarc', quote: 'q', atom_id: 'a1' }] },
-  'company-research': { accountSummary: 'Acme runs M365 with no DMARC.', dealSignals: ['No DMARC policy'], intelAtoms: [{ type: 'weakness', claim: 'x' }] },
-  'pain-points': { status: 'ok', findings: [{ claim: 'c', data: { title: 'Spoofable domain', description: 'No DMARC', evidence: 'DNS record' }, sources: [{ url: 'https://s.example/a' }] }] },
-  'industry-research': { status: 'ok', findings: [{ claim: 'Banks face FFIEC exams', sources: [{ url: 'https://s.example/i' }] }] },
-  'subindustry-research': { status: 'ok', findings: [{ claim: 'Community banks run lean IT', sources: [{ url: 'https://s.example/s' }] }] },
-  'role-research': { status: 'ok', findings: [{ claim: 'Security heads answer to exams', sources: [{ url: 'https://s.example/r' }] }] },
-  'solution-research': { text: 'Guardz covers endpoints.', cached: false, sources: [] },
-  brief: { weights: { company: 0.5 }, strategy_mix: { company: 3 }, thin: [] },
-  strategy: { strategies: [{ id: 's1', title: 'Close the DMARC gap', target_persona: 'CISO' }], top_pick_id: 's1' },
-  'question-blocks': { questions: [{ stage: 'opening', question: 'How do you handle spoofing today?', purpose: 'opens', positive_responses: [{ response: 'We do not', next_step: 'Offer a scan' }], neutral_negative_responses: [{ response: 'Fine', pivot: 'Ask about exams' }] }] },
+  pipeline: HYDRATED,
 };
 
 test('validation: missing fields, bad email, honeypot', () => {
@@ -75,32 +69,34 @@ test('happy path: two emails, ack is built from sma and copied into the team bri
   const h = harness({ modules: OK_MODULES });
   const r = await post(h.server, good);
   assert.equal(r.status, 202);
-  for (const n of ['sma', 'company-research', 'industry-research', 'subindustry-research', 'role-research', 'pain-points', 'brief', 'strategy', 'question-blocks']) assert.ok(h.calls.some((c) => c.name === n), n);
-  assert.equal(h.calls.filter((c) => c.name === 'pain-points').length, 4, 'company, sub-industry, industry, role');
+  for (const n of ['sma', 'pipeline']) assert.ok(h.calls.some((c) => c.name === n), n);
+  const run = h.calls.find((c) => c.name === 'pipeline').input.input;
+  assert.equal(run.url, 'https://acme-msp.com');
+  assert.equal(run.solution_url, 'https://proofpoint.com', 'the vendor site, so the solution layer is not empty');
+  assert.deepEqual([run.deliverables.questions, run.deliverables.drip, run.deliverables.calls], [true, false, false], 'Engage Lite: no outreach');
   assert.equal(h.sent.length, 2);
   const ack = h.sent.find((m) => [].concat(m.to)[0] === good.email);
   const brief = h.sent.find((m) => [].concat(m.to)[0] === 'rain-team@example.com');
   assert.match(ack.html, /In the meantime/);
   assert.match(ack.html, /p=reject/);
   assert.match(ack.html, /vendor\.example\/dmarc/);
-  assert.match(brief.html, /Spoofable domain/);
-  assert.match(brief.html, /How do you handle spoofing/);
-  assert.match(brief.html, /Close the DMARC gap/, 'the chosen strategy');
+  assert.match(brief.html, /Term deposit funding pressure/, 'a pain from the build');
+  assert.match(brief.html, /Reprice term deposits/, 'the chosen strategy');
   assert.match(brief.html, new RegExp(`/r/${r.body.id}`), 'link to the full brief');
-  assert.ok(!/Ask about exams|We do not|started at/.test(brief.html), 'the email is short: pivots, responses and timings live in the full brief');
   assert.match(brief.html, /Acknowledgement to the customer/, 'the ack is referenced');
   assert.ok(!/[–—]/.test(ack.html + brief.html), 'no em or en dashes');
   assert.equal(h.store.get(r.body.id).state, 'done');
   assert.deepEqual(h.warmed, ['proofpoint.com'], 'the vendor site is put into TDE before anything is said about it');
-  // the full brief: every layer, full question blocks
+  // the full brief is Engage's own lead page, and its scripts and styles are served as Engage has them
   await new Promise((rs) => h.server.listen(0, rs));
-  const page = await (await fetch(`http://127.0.0.1:${h.server.address().port}/r/${r.body.id}`)).text();
+  const base = `http://127.0.0.1:${h.server.address().port}`;
+  const page = await (await fetch(`${base}/r/${r.body.id}`)).text();
+  assert.match(page, /id="lead-data"/);
+  assert.match(page, /\/assets\/lead\.js/);
+  assert.match(page, /Reprice term deposits/);
+  for (const f of ['lead.js', 'lead.css', 'drix-ui.css', 'pushback.js']) assert.equal((await fetch(`${base}/assets/${f}`)).status, 200, f);
+  assert.equal((await fetch(`${base}/assets/..%2fserver.js`)).status, 404);
   h.server.close();
-  assert.match(page, /We do not/, 'full question block, not flattened');
-  assert.match(page, /Ask about exams/, 'pivots kept');
-  assert.match(page, /Banks face FFIEC exams/);
-  assert.match(page, /Acknowledgement ready/, 'timing');
-  assert.match(page, /In the meantime/, 'copy of the acknowledgement is inside the full brief');
 });
 
 test('paid lookups never run', async () => {
@@ -123,14 +119,14 @@ test('every module failing still sends both emails, with the errors visible to t
   const r = await post(h.server, good);
   assert.equal(h.sent.length, 2);
   const brief = h.sent.find((m) => [].concat(m.to)[0] === 'rain-team@example.com');
-  assert.match(brief.html, /did not complete|TDE could not answer/);
+  assert.match(brief.html, /did not complete/);
   assert.equal(h.store.get(r.body.id).state, 'done');
 });
 
 test('personal email: no company research, no guessed domain', async () => {
   const h = harness({ modules: OK_MODULES });
   await post(h.server, { ...good, email: 'dana@gmail.com' });
-  assert.ok(!h.calls.some((c) => c.name === 'company-research' || c.name === 'pain-points'));
+  assert.ok(!h.calls.some((c) => c.name === 'pipeline'));
   const brief = h.sent.find((m) => [].concat(m.to)[0] === 'rain-team@example.com');
   assert.match(brief.html, /never guessed/);
 });
@@ -184,9 +180,7 @@ test('each chosen vendor is looked up by its own site; several can be chosen; fr
   assert.deepEqual(smas.map((c) => c.input.entity).sort(), ['https://eset.com', 'https://guardz.com']);
   assert.ok(smas.every((c) => c.input.scope === 'vendor'));
   assert.deepEqual(h.warmed.sort(), ['eset.com', 'guardz.com']);
-  assert.equal(h.calls.filter((c) => c.name === 'strategy').length, 2, 'one strategy per product');
-  assert.equal(h.calls.filter((c) => c.name === 'question-blocks').length, 2);
-  assert.equal(h.calls.filter((c) => c.name === 'solution-research').length, 2);
+  assert.deepEqual(h.calls.filter((c) => c.name === 'pipeline').map((c) => c.input.input.solution_url).sort(), ['https://eset.com', 'https://guardz.com'], 'one build per product, each against its own site');
   const h2 = harness({ modules: OK_MODULES });
   const bad = await post(h2.server, { ...good, email: 'v2@acme-msp.com', products: [], product: 'Some Tool' });
   assert.equal(bad.status, 400);
@@ -208,10 +202,10 @@ test('a partner asks for an end customer: the customer is researched, the partne
   const h = harness({ modules: OK_MODULES });
   const r = await post(h.server, { ...good, email: 'sam@msp-partner.com', company: 'MSP Partner', end_customer_name: 'NDBT', end_customer_site: 'https://www.NDBT.com/about' });
   assert.equal(r.status, 202);
-  const co = h.calls.find((c) => c.name === 'company-research');
-  assert.equal(co.input.domain, 'ndbt.com');
-  assert.equal(co.input.companyName, 'NDBT');
-  assert.deepEqual(h.profiled.sort(), ['msp-partner.com', 'ndbt.com']);
+  const co = h.calls.find((c) => c.name === 'pipeline').input.input;
+  assert.equal(co.url, 'https://ndbt.com');
+  assert.equal(co.company_name, 'NDBT');
+  assert.deepEqual(h.profiled.sort(), ['msp-partner.com']);
   const brief = h.sent.find((m) => [].concat(m.to)[0] === 'rain-team@example.com');
   assert.match(brief.html, /The partner/);
   assert.match(brief.html, /for their customer/);
@@ -219,7 +213,6 @@ test('a partner asks for an end customer: the customer is researched, the partne
   await new Promise((rs) => h.server.listen(0, rs));
   const page = await (await fetch(`http://127.0.0.1:${h.server.address().port}/r/${r.body.id}`)).text();
   h.server.close();
-  assert.match(page, /The partner/);
   for (const m of h.sent) assert.ok(!/\bTDE\b/.test(m.html + m.text), 'no TDE in emails');
   assert.ok(!/\bTDE\b/.test(page), 'no TDE in the full brief');
 });
@@ -227,7 +220,7 @@ test('a partner asks for an end customer: the customer is researched, the partne
 test('end customer named without a website: not researched, never guessed; a bad site is a form error', async () => {
   const h = harness({ modules: OK_MODULES });
   await post(h.server, { ...good, email: 'sam@msp-partner.com', end_customer_name: 'NDBT' });
-  assert.ok(!h.calls.some((c) => c.name === 'company-research'));
+  assert.ok(!h.calls.some((c) => c.name === 'pipeline'));
   const brief = h.sent.find((m) => [].concat(m.to)[0] === 'rain-team@example.com');
   assert.match(brief.html, /No website was given for NDBT/);
   const h2 = harness({ modules: OK_MODULES });

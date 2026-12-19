@@ -1,35 +1,14 @@
 {
   "name": "linkedin-direct",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "kind": "deliverable",
-  "level": "individual",
-  "description": "Four standalone LinkedIn DMs, each usable alone, one easy question each.",
+  "description": "Engage's four standalone LinkedIn messages (linkedin-solo.js), byte-identical.",
   "input": {
-    "entity": "string",
-    "context": {
-      "strategy": "object"
-    },
-    "deps": [
-      "retrieve",
-      "callLLM"
-    ]
+    "input": "Engage buildLinkedInDrip input (companyName, sector, painPoints, painTiers, role, signals, direction, profile, whyNow, sellerContext, otherRoles)"
   },
-  "output": {
-    "card": {
-      "status": "ok|thin|failed",
-      "findings": [
-        {
-          "claim": "string",
-          "sources": [
-            {
-              "url": "https url"
-            }
-          ],
-          "data": "module specific"
-        }
-      ]
-    }
-  },
-  "ttl_days": 14,
-  "min_findings": 4
+  "output": "what Engage's buildLinkedInDrip returns",
+  "origin": "DRiX-Engage linkedin-solo.js, verbatim",
+  "adapters": {
+    "callLLM": "(system, userJson, opts) -> parsed JSON; handed in as Engage hands in llm.callLLM"
+  }
 }

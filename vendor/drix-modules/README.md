@@ -6,6 +6,41 @@ One package per capability. Nothing is implemented twice.
 
 **Modules** (`modules/`): each has `contract.json`, `src/index.js` exporting `run(input, deps)`, tests, and a `server.js` + `railway.json` so it can deploy alone.
 
+## Engage's own code, moved as-is (Dec 16)
+
+These modules are DRiX-Engage main's files, lifted unchanged. The only edit allowed is a `require()` path (`./sanitize` becomes `@drix/support/src/sanitize`), and `engage-map.json` lists every file and every edit.
+
+```
+ENGAGE_DIR=/path/to/DRiX-Engage node scripts/verify-engage.js $ENGAGE_DIR   # every lifted file == Engage, byte for byte
+ENGAGE_DIR=/path/to/DRiX-Engage npm test                                    # plus: same requests, same result, ndbt.com + guardz.com
+node scripts/verify-engage.js $ENGAGE_DIR --sync                            # re-lift after Engage changes
+```
+
+| Module | Engage code |
+|---|---|
+| pain-points | vendor pain-intel.js + hydrate.js pain agent |
+| strategy | vendor strategy-intel.js + hydrate.js strategy agent |
+| question-blocks | vendor discovery-intel.js |
+| drip-campaign | drip.js, linkedin.js |
+| linkedin-direct | linkedin-solo.js |
+| landing-page | landing.js, landing-render.js, landing-tracker.js |
+| cadence | cadence.js (buildCadence: questions, drip, LinkedIn, calls, landing, pain tiers, opportunity scoring) |
+| role-research | role-profile.js + hydrate.js role agent (agent-cache.js is an adapter, Engage keeps it in Postgres) |
+| call-card | plays.js (the card, where Engage writes objection counters) |
+| company-research | tde-client.js, company-profile.js, firmographics.js |
+| company-signals | pulse.js, signals.js, research-client.js, company-signals.js |
+| solution-research | tde-client.js getSolution |
+| chat-bot, voice-bot | practice.js, agents.js |
+| objections | objection-db.js, pushback.js |
+| consequence | consequence.js |
+| pipeline | hydrate.js (the build graph) + llm.js, db.js, usage.js, sdr-products.js, agent-cache.js |
+
+`packages/support` holds Engage's shared files (sanitize, complete, strategy-core, person-client, sources, packs, cardqc, mail-client, canonical, brand) and `packages/brain-llm` holds Engage's vendored Brain LLM client.
+
+**Not Engage code** (written fresh, no Engage equivalent; kept untouched until Steve decides): sms, industry-research, subindustry-research, brief, claim-checker, sma, and the Brain-ported vendor-research, reseller-research, individual-research (Engage reads people through person-client/treg instead). The table below describes the older state of those.
+
+### Earlier table (partly superseded by the section above)
+
 | Module | Kind | Origin |
 |---|---|---|
 | reseller-research, vendor-research, solution-research | research | ported from Brain, behaviour unchanged |

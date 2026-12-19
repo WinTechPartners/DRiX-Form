@@ -1,0 +1,8 @@
+{
+  "name": "@drix/brain-llm",
+  "version": "1.0.0",
+  "description": "Engage's vendored Brain LLM client (callLLM, angle, langfuse), byte-identical. The pain, strategy and question generators call this one.",
+  "private": true,
+  "main": "src/callLLM.js",
+  "dependencies": { "dotenv": "^16.4.5" }
+}

@@ -1,39 +1,16 @@
 {
   "name": "role-research",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "kind": "research",
-  "level": "role",
-  "description": "Cited role-level findings from TDE atoms; thin when TDE has nothing.",
+  "description": "Engage's role profile, byte-identical: who you are speaking with, from the title and the company's size and sector. Replaces the earlier from-scratch role module.",
   "input": {
-    "entity": "'<title>|<industry>|<size band>'",
-    "deps": [
-      "retrieve",
-      "callLLM"
-    ],
-    "optional": [
-      "store",
-      "force"
-    ]
+    "results": "{ identity: {profile, industry, subindustry, employee_estimate}, strategy?: {chosen} }",
+    "input": "{ contact?: {titles?, title?}, employee_count? }"
   },
-  "output": {
-    "card": {
-      "agent": "role-research",
-      "level": "role",
-      "status": "ok|thin|failed",
-      "findings": [
-        {
-          "claim": "string",
-          "sources": [
-            {
-              "url": "https url",
-              "quote": "string?",
-              "atom_id": "string?"
-            }
-          ]
-        }
-      ]
-    }
-  },
-  "ttl_days": 60,
-  "min_findings": 4
+  "output": "[ role profile ] as Engage's role agent",
+  "origin": "DRiX-Engage role-profile.js + hydrate.js role agent, verbatim; agent-cache.js is an adapter (Engage keeps it in Postgres)",
+  "adapters": {
+    "callLLM": "injected",
+    "agentCache": "setStore({get,put}); default in-process 30 days"
+  }
 }

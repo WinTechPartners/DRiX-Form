@@ -1,0 +1,26 @@
+{
+  "name": "@drix/pipeline",
+  "version": "1.0.0",
+  "main": "src/index.js",
+  "private": true,
+  "scripts": {
+    "test": "node --test",
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@drix/contract": "*",
+    "@drix/support": "*",
+    "@drix/company-research": "*",
+    "@drix/company-signals": "*",
+    "@drix/call-card": "*",
+    "@drix/cadence": "*",
+    "@drix/role-research": "*",
+    "@drix/pain-points": "*",
+    "@drix/strategy": "*",
+    "@drix/question-blocks": "*",
+    "@drix/consequence": "*",
+    "@drix/brain-llm": "*",
+    "pg": "^8.20.0",
+    "dotenv": "^16.4.5"
+  }
+}

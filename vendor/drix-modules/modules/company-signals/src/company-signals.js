@@ -265,8 +265,7 @@ async function getOrgSignals(companyName, domain, braveApiKey, opts = {}) {
   // When DRiX Research supplies news from free feeds, Brave is needed only for
   // job postings — halving the dominant per-account cost in the system.
   const jobsOnly = !!opts.jobsOnly;
-  const braveEp = require('@drix/keys').endpoint('brave', '/res/v1/web/search', { override: braveApiKey });
-  if (!braveEp.configured) {
+  if (!braveApiKey) {
     console.log('[signals] No BRAVE_API_KEY — skipping org signals');
     return { openRoles: [], hireSignals: [], newsSignals: [], jobPostings: [] };
   }
@@ -274,8 +273,8 @@ async function getOrgSignals(companyName, domain, braveApiKey, opts = {}) {
   const braveSearch = async (query) => {
     try {
       const params = new URLSearchParams({ q: query, count: '8', mkt: 'en-US', safesearch: 'off' });
-      const res = await fetch(`${braveEp.url}?${params}`, {
-        headers: { ...braveEp.headers, 'Accept': 'application/json' },
+      const res = await fetch(`https://api.search.brave.com/res/v1/web/search?${params}`, {
+        headers: { 'X-Subscription-Token': braveApiKey, 'Accept': 'application/json' },
         signal: AbortSignal.timeout(10000),
       });
       if (!res.ok) return [];

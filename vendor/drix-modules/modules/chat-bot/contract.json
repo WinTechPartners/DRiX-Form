@@ -1,13 +1,7 @@
 {
   "name": "chat-bot",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "kind": "practice",
-  "description": "The text practice and coaching bot: a buyer who pushes back (four drills, three difficulties), grading split into mechanical checks and model judgement, an account Subject Matter chat, and a strategy partner. Prompts shared with voice-bot.",
-  "adapters": {
-    "callLLM": "(system, userJson, opts) -> parsed JSON (buyer turns, grading)",
-    "complete": "(messages, opts) -> string (chat, strategy partner); defaults to @drix/llm callLLMText",
-    "practiceStore": "{ record(row), weakSpots(rep, limit) }; memoryPracticeStore or pgPracticeStore(pool)"
-  },
-  "actions": ["buyer", "grade", "chat", "discuss", "weak"],
-  "origin": "DRiX-Engage practice.js and the text half of agents.js"
+  "description": "Engage's text practice buyer, grading, account chat and strategy partner, byte-identical (practice.js and agents.js).",
+  "origin": "DRiX-Engage practice.js, agents.js"
 }

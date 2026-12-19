@@ -6,20 +6,19 @@
 //
 // One pass produces the whole hydration payload anchored on a chosen
 // (persona x pain) angle:
-//   { score, whoIsThis, primaryLead, painIndicators[4], questions[3] }
+//   { score, whoIsThis, primaryLead, painIndicators[4], questions[3], emailCampaign[5] }
 // Each question: { stage, question, purpose, pain_it_targets, tone_guidance,
 //                  positive_responses[{response,next_step}],
 //                  neutral_negative_responses[{response,pivot}] }
 //
 // Pure generator (no caching/db) — matches company-intel / pain-intel / strategy-intel.
 
-let callLLM = () => { throw new Error('question-blocks: callLLM not provided'); };
-const bind = (fn) => { if (fn) callLLM = fn; };
+const { callLLM } = require('@drix/brain-llm');
 
 const DISCOVERY_INTEL_PROMPT = `You are an elite B2B sales strategist and coach.
 Given a target company, the solution being sold, the pains already surfaced, and a CHOSEN sales angle (a specific persona × pain pair), generate highly specific, research-backed sales intelligence for a first meeting.
 
-ANCHOR EVERYTHING on the chosen angle: the questions and pain chips must all serve winning over the named persona on the named pain. Do not drift to other personas.
+ANCHOR EVERYTHING on the chosen angle: the questions, pain chips, and emails must all serve winning over the named persona on the named pain. Do not drift to other personas.
 
 ASK, DO NOT TELL. This is not a style note, it decides whether the call survives.
 
@@ -67,10 +66,17 @@ Return ONLY valid JSON (no markdown) in this exact shape:
     },
     { "stage": "DEEPENING — Pain Exploration", "question": "...", "purpose": "...", "pain_it_targets": "...", "tone_guidance": "...", "positive_responses": [ {"response":"...","next_step":"..."}, {"response":"...","next_step":"..."} ], "neutral_negative_responses": [ {"response":"...","pivot":"..."}, {"response":"...","pivot":"..."} ] },
     { "stage": "ADVANCEMENT — Next Step", "question": "<vision question that gets them to sell themselves>", "purpose": "...", "pain_it_targets": "...", "tone_guidance": "...", "positive_responses": [ {"response":"...","next_step":"<the specific close: demo/pilot/follow-up with exact words>"}, {"response":"...","next_step":"..."} ], "neutral_negative_responses": [ {"response":"...","pivot":"<graceful door-open with specific words>"}, {"response":"...","pivot":"..."} ] }
+  ],
+  "emailCampaign": [
+    { "step": 1, "label": "Initial Outreach",      "sendDay": "Day 1",  "subject": "<subject>", "body": "<3-4 short paragraphs, references their specific pain, soft CTA>" },
+    { "step": 2, "label": "Value-Add Follow-Up",   "sendDay": "Day 4",  "subject": "<subject>", "body": "<shorter; shares a relevant insight/stat, no pressure>" },
+    { "step": 3, "label": "Pain-Point Trigger",    "sendDay": "Day 8",  "subject": "<subject>", "body": "<zeroes in on one specific pain indicator; personal and timely>" },
+    { "step": 4, "label": "Social Proof & Nudge",  "sendDay": "Day 14", "subject": "<subject>", "body": "<references peers who solved this; gentle nudge>" },
+    { "step": 5, "label": "Breakup",               "sendDay": "Day 21", "subject": "<subject>", "body": "<short, friendly breakup; leaves door open>" }
   ]
 }
 
-DISCIPLINE: exactly 4 painIndicators, exactly 3 questions (the three stages above). Each question needs 2 positive_responses and 2 neutral_negative_responses.`;
+DISCIPLINE: exactly 4 painIndicators, exactly 3 questions (the three stages above), exactly 5 emailCampaign steps. Each question needs 2 positive_responses and 2 neutral_negative_responses.`;
 
 async function generateDiscoveryIntel({ customer, solutionIntel, painGroups, chosenStrategy, customerName, customerWebsite, industryName }) {
   const atoms = customer?.atoms || [];
@@ -107,4 +113,4 @@ async function generateDiscoveryIntel({ customer, solutionIntel, painGroups, cho
   return parsed;
 }
 
-module.exports = { bind, generateDiscoveryIntel, DISCOVERY_INTEL_PROMPT };
+module.exports = { generateDiscoveryIntel, DISCOVERY_INTEL_PROMPT };

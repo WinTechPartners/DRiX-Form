@@ -38,7 +38,7 @@
 
 'use strict';
 
-const consequence = require('@drix/consequence');
+const consequence = require('@drix/consequence/src/consequence');
 
 // What a rep can spar against. Each carries a different opening move, because
 // the thing being practised is different: a question is practised by having the

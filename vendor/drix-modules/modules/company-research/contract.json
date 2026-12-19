@@ -1,19 +1,12 @@
 {
   "name": "company-research",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "kind": "research",
-  "description": "Full company intelligence package (firmographics, filings, tech, org, buying committee, deal signals). Never throws.",
+  "description": "Engage's company research: the TDE client (company profile, solution, direction, account digest, warm-up) and the firmographics lookup, byte-identical. Reads TDE_API_KEY and TDE_BASE_URL as Engage does.",
   "input": {
-    "domain": "string",
-    "companyName": "string",
-    "opts": {
-      "braveKey": "?",
-      "openRouterKey": "?",
-      "modelId": "?"
-    }
+    "action": "getCompanyProfile|getSolution|getDirection|reconstruct|getAccountDigest|warmAsync|warmAndWait|firmographics",
+    "args": "array, as Engage calls them"
   },
-  "output": {
-    "package": "object"
-  },
-  "origin": "ported from DRiX-Brain, behaviour unchanged unless noted"
+  "output": "what Engage's functions return",
+  "origin": "DRiX-Engage tde-client.js, company-profile.js, firmographics.js, verbatim"
 }

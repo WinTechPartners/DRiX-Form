@@ -1,10 +1,7 @@
 'use strict';
 const contract = require('../contract.json');
-const si = require('./strategy-intel');
-/** run({ input, strategy_mix?, flowMode?, portfolio? }, { callLLM }) */
-const run = async ({ input, strategy_mix, flowMode, portfolio }, deps) => {
-  si.bind(deps && deps.callLLM);
-  const base = typeof input === 'string' ? JSON.parse(input) : input;
-  return si.generateStrategies(strategy_mix ? { ...base, strategy_mix } : base, { flowMode, portfolio: Boolean(portfolio) });
-};
-module.exports = { contract, run, ...si };
+const glue = require('./glue');
+const strategyIntel = require('./strategy-intel');
+/** run({ results: { identity, pain, solution? }, input: { brief?, sdr? } }) -> { chosen, all, uncacheable } | null, as Engage's strategy agent returns it. */
+const run = async ({ results, input }) => glue.run({ results: results || {}, input: input || {} });
+module.exports = { contract, run, strategyIntel };

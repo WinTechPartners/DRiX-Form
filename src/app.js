@@ -5,7 +5,10 @@ const path = require('path');
 const { validate } = require('./validate');
 const { companyDomain } = require('./util');
 const { formPage } = require('./page');
-const { renderDetail } = require('./emails');
+const pathMod = require('path');
+const leadPage = require('../engage-ui/lead-page');
+const ASSETS = pathMod.join(__dirname, '..', 'engage-ui', 'public');
+const TYPES = { '.css': 'text/css; charset=utf-8', '.js': 'application/javascript; charset=utf-8' };
 
 const MAX_BODY = 20 * 1024;
 
@@ -43,7 +46,7 @@ function makeApp({ forms, store, pipeline, tde = null, env = process.env, log = 
     const send = (code, body, type = 'application/json') => {
       const h = { 'X-Robots-Tag': 'noindex', 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
       if (origin && origins.includes(origin)) { h['Access-Control-Allow-Origin'] = origin; h.Vary = 'Origin'; }
-      if (type.startsWith('text/html')) h['Content-Security-Policy'] = `default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'self' ${origins.join(' ')}`;
+      if (type.startsWith('text/html')) h['Content-Security-Policy'] = `default-src 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: https:; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'self' ${origins.join(' ')}`;
       res.writeHead(code, h); res.end(type === 'application/json' ? JSON.stringify(body) : body);
     };
     const url = new URL(req.url, 'http://x');
@@ -91,7 +94,16 @@ function makeApp({ forms, store, pipeline, tde = null, env = process.env, log = 
       if (req.method === 'GET' && (m = url.pathname.match(/^\/r\/(frm_[a-f0-9]+)$/))) {
         const r = store.get(m[1]);
         if (!r || !r.research) return send(404, { error: 'not found' });
-        return send(200, renderDetail({ rec: r, seller: forms[r.form_key].seller }).html, 'text/html; charset=utf-8');
+        // Engage's own lead page, unchanged, filled from the lead record the build produced. ?p= picks the product.
+        const leads = (r.research.byProduct || []).filter((b) => b.lead);
+        const lead = leads[Math.min(Number(url.searchParams.get('p')) || 0, leads.length - 1)]?.lead;
+        if (!lead) return send(404, { error: 'The research for this request did not finish.' });
+        return send(200, leadPage.renderHtml(lead), 'text/html; charset=utf-8');
+      }
+      // Engage's page scripts and styles, served as they are.
+      if (req.method === 'GET' && (m = url.pathname.match(/^\/assets\/([a-z0-9.-]+\.(?:css|js))$/))) {
+        const file = pathMod.join(ASSETS, m[1]);
+        return fs.existsSync(file) ? send(200, fs.readFileSync(file), TYPES[pathMod.extname(file)]) : send(404, { error: 'not found' });
       }
       if (req.method === 'GET' && (m = url.pathname.match(/^\/r\/(frm_[a-f0-9]+)\/email$/))) {
         const r = store.get(m[1]);

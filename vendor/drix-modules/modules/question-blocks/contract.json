@@ -1,21 +1,17 @@
 {
   "name": "question-blocks",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "kind": "deliverable",
-  "description": "Three question blocks (opening, deepening, advancement), each with realistic responses and exact next-step words. The email drip the old generator also wrote was removed: drip-campaign owns that.",
+  "description": "Engage's discovery intel, byte-identical: four pain chips and three question blocks, each with positive and neutral/negative responses and their next steps or pivots, and the five-email campaign Engage's prompt also asks for.",
   "input": {
-    "customer": "object",
+    "customer": "{name, summary, atoms}",
     "solutionIntel": "object",
-    "painGroups": "object",
+    "painGroups": "pain-points output",
     "chosenStrategy": "object",
     "customerName": "string",
-    "deps": [
-      "callLLM"
-    ]
+    "customerWebsite": "string",
+    "industryName": "string"
   },
-  "output": {
-    "questions": "[3 x {stage,question,purpose,positive_responses[{response,next_step}],neutral_negative_responses[{response,pivot}]}]",
-    "painIndicators": "[{label,explanation}]"
-  },
-  "origin": "ported from DRiX-Brain, behaviour unchanged unless noted"
+  "output": "Engage's discoveryIntel result",
+  "origin": "DRiX-Engage vendor/drix-brain discovery-intel.js, verbatim"
 }

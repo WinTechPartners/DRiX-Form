@@ -11,7 +11,9 @@
 const keys = require('@drix/keys');
 const TIMEOUT = Number(process.env.TREG_TIMEOUT_MS || 30000);
 
-const configured = () => keys.configured('treg');
+// false when the paid switch is off, so search, profile and lookup make no call (callers treat that as 'not configured').
+const configured = () => emailLookupEnabled() && keys.configured('treg');
+
 
 // Like call() but also returns what the call cost, from treg's X-Treg-Cost-Micro header (millionths of a dollar).
 async function callMetered(method, endpoint, { query = null, body = null, headers = {}, fetchImpl = fetch } = {}) {
@@ -34,12 +36,18 @@ async function call(method, endpoint, opts = {}) { return (await callMetered(met
 // listed range is $0.00095 to $0.2178 per hit, so 0.05 keeps the expensive tail out. Override with TREG_EMAIL_MAX_COST.
 const EMAIL_MAX_COST = () => process.env.TREG_EMAIL_MAX_COST || '0.05';
 
+// Every treg call is paid, so all of them are OFF unless a WinTech admin sets TREG_PAID_LOOKUPS=on on the service
+// (TREG_EMAIL_LOOKUP=on is accepted as the same switch). Env only, on purpose: nothing in a request body, header or
+// customer setting can turn it on, so customers never decide to spend our money. Free sources are unaffected.
+const emailLookupEnabled = () => ['TREG_PAID_LOOKUPS', 'TREG_EMAIL_LOOKUP'].some((k) => String(process.env[k] || '').trim().toLowerCase() === 'on');
+
 /**
  * Work email only, never a phone. Routed treg.people.email.find: send what we know (LinkedIn URL, or name + company
  * domain), treg picks the cheapest provider that has a hit, a miss costs nothing.
  * Returns { email, found, cost_usd, provider, domain_match, reason }. A transport failure throws.
  */
 async function findEmail({ linkedin_url, name, domain }, opts = {}) {
+  if (!emailLookupEnabled()) return { found: false, email: null, reason: 'disabled', cost_usd: 0 };
   if (!configured()) return { found: false, email: null, reason: 'not_configured', cost_usd: 0 };
   const body = {};
   if (linkedin_url) body.linkedin_url = linkedin_url;
@@ -64,6 +72,7 @@ async function findEmail({ linkedin_url, name, domain }, opts = {}) {
 
 /** People at a company domain whose title matches. Priced per person returned (about $0.001 each), empty is free. */
 async function searchByTitle({ title, domain, limit = 3 }, opts = {}) {
+  if (!emailLookupEnabled()) return { found: false, reason: 'disabled', candidates: [], cost_usd: 0 };
   if (!configured()) return { found: false, reason: 'not_configured', candidates: [], cost_usd: 0 };
   if (!title || !domain) return { found: false, reason: 'no_title_or_domain', candidates: [], cost_usd: 0 };
   const r = await callMetered('POST', 'crawl4ai.people.search', {
@@ -149,4 +158,4 @@ async function lookup({ name, company, linkedin_url }, opts) {
   return s.found ? profile(s.candidates[0].linkedin_url, opts) : null;
 }
 
-module.exports = { configured, search, profile, lookup, findEmail, searchByTitle, splitName, toPerson };
+module.exports = { configured, emailLookupEnabled, search, profile, lookup, findEmail, searchByTitle, splitName, toPerson };

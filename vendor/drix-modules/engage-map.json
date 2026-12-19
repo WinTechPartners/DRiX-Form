@@ -1,0 +1,250 @@
+{
+  "specifiers": {
+    "./sanitize": "@drix/support/src/sanitize",
+    "./complete": "@drix/support/src/complete",
+    "./strategy-core": "@drix/support/src/strategy-core",
+    "./person-client": "@drix/support/src/person-client",
+    "./sources": "@drix/support/src/sources",
+    "./packs": "@drix/support/src/packs",
+    "./cardqc": "@drix/support/src/cardqc",
+    "./mail-client": "@drix/support/src/mail-client",
+    "./canonical": "@drix/support/src/canonical",
+    "./brand": "@drix/support/src/brand",
+    "./consequence": "@drix/consequence/src/consequence",
+    "./objection-db": "@drix/objections/src/objection-db",
+    "./drip": "@drix/drip-campaign/src/drip",
+    "./linkedin": "@drix/drip-campaign/src/linkedin",
+    "./linkedin-solo": "@drix/linkedin-direct/src/linkedin-solo",
+    "./landing": "@drix/landing-page/src/landing",
+    "./landing-tracker": "@drix/landing-page/src/landing-tracker",
+    "../llm/callLLM": "@drix/brain-llm",
+    "drix-brain": "./brain",
+    "drix-brain/src/llm/angle.js": "@drix/brain-llm/src/angle",
+    "./agent-cache": "./agent-cache",
+    "./practice": "@drix/chat-bot/src/practice",
+    "./agents": "@drix/chat-bot/src/agents",
+    "./plays": "@drix/call-card/src/plays",
+    "./role-profile": "@drix/role-research/src/role-profile",
+    "./cadence": "@drix/cadence/src/cadence",
+    "./tde-client": "@drix/company-research/src/tde-client",
+    "./company-profile": "@drix/company-research/src/company-profile",
+    "./firmographics": "@drix/company-research/src/firmographics",
+    "./pulse": "@drix/company-signals/src/pulse",
+    "./signals": "@drix/company-signals/src/signals",
+    "./research-client": "@drix/company-signals/src/research-client"
+  },
+  "files": [
+    {
+      "module": "packages/support/src/sanitize.js",
+      "engage": "sanitize.js"
+    },
+    {
+      "module": "packages/support/src/complete.js",
+      "engage": "complete.js"
+    },
+    {
+      "module": "packages/support/src/strategy-core.js",
+      "engage": "strategy-core.js"
+    },
+    {
+      "module": "packages/support/src/person-client.js",
+      "engage": "person-client.js"
+    },
+    {
+      "module": "packages/support/src/sources.js",
+      "engage": "sources.js"
+    },
+    {
+      "module": "packages/support/src/packs.js",
+      "engage": "packs.js"
+    },
+    {
+      "module": "packages/support/src/cardqc.js",
+      "engage": "cardqc.js"
+    },
+    {
+      "module": "packages/support/src/mail-client.js",
+      "engage": "mail-client.js"
+    },
+    {
+      "module": "packages/support/src/canonical.js",
+      "engage": "canonical.js"
+    },
+    {
+      "module": "packages/support/src/brand.js",
+      "engage": "brand.js"
+    },
+    {
+      "module": "packages/brain-llm/src/callLLM.js",
+      "engage": "vendor/drix-brain/src/llm/callLLM.js"
+    },
+    {
+      "module": "packages/brain-llm/src/angle.js",
+      "engage": "vendor/drix-brain/src/llm/angle.js"
+    },
+    {
+      "module": "packages/brain-llm/src/langfuse.js",
+      "engage": "vendor/drix-brain/src/llm/langfuse.js"
+    },
+    {
+      "module": "modules/pain-points/src/pain-intel.js",
+      "engage": "vendor/drix-brain/src/intel/pain-intel.js"
+    },
+    {
+      "module": "modules/strategy/src/strategy-intel.js",
+      "engage": "vendor/drix-brain/src/intel/strategy-intel.js"
+    },
+    {
+      "module": "modules/question-blocks/src/discovery-intel.js",
+      "engage": "vendor/drix-brain/src/intel/discovery-intel.js"
+    },
+    {
+      "module": "modules/drip-campaign/src/drip.js",
+      "engage": "drip.js"
+    },
+    {
+      "module": "modules/drip-campaign/src/linkedin.js",
+      "engage": "linkedin.js"
+    },
+    {
+      "module": "modules/linkedin-direct/src/linkedin-solo.js",
+      "engage": "linkedin-solo.js"
+    },
+    {
+      "module": "modules/landing-page/src/landing.js",
+      "engage": "landing.js"
+    },
+    {
+      "module": "modules/landing-page/src/landing-render.js",
+      "engage": "landing-render.js"
+    },
+    {
+      "module": "modules/landing-page/src/landing-tracker.js",
+      "engage": "landing-tracker.js"
+    },
+    {
+      "module": "modules/consequence/src/consequence.js",
+      "engage": "consequence.js"
+    },
+    {
+      "module": "modules/objections/src/objection-db.js",
+      "engage": "objection-db.js"
+    },
+    {
+      "module": "modules/objections/src/pushback.js",
+      "engage": "pushback.js"
+    },
+    {
+      "module": "modules/role-research/src/role-profile.js",
+      "engage": "role-profile.js",
+      "specifiers": {
+        "./agent-cache": "./agent-cache"
+      }
+    },
+    {
+      "module": "modules/chat-bot/src/agents.js",
+      "engage": "agents.js"
+    },
+    {
+      "module": "modules/chat-bot/src/practice.js",
+      "engage": "practice.js"
+    },
+    {
+      "module": "modules/call-card/src/plays.js",
+      "engage": "plays.js"
+    },
+    {
+      "module": "modules/cadence/src/cadence.js",
+      "engage": "cadence.js",
+      "specifiers": {
+        "drix-brain": "@drix/question-blocks/src/brain"
+      }
+    },
+    {
+      "module": "modules/company-research/src/tde-client.js",
+      "engage": "tde-client.js",
+      "specifiers": {
+        "./company-profile": "./company-profile"
+      }
+    },
+    {
+      "module": "modules/company-research/src/company-profile.js",
+      "engage": "company-profile.js"
+    },
+    {
+      "module": "modules/company-research/src/firmographics.js",
+      "engage": "firmographics.js"
+    },
+    {
+      "module": "modules/company-signals/src/signals.js",
+      "engage": "signals.js",
+      "specifiers": {
+        "./company-signals": "./company-signals",
+        "drix-brain/src/intel/company-signals.js": "./company-signals"
+      }
+    },
+    {
+      "module": "modules/company-signals/src/pulse.js",
+      "engage": "pulse.js",
+      "specifiers": {
+        "./research-client": "./research-client",
+        "./signals": "./signals"
+      }
+    },
+    {
+      "module": "modules/company-signals/src/research-client.js",
+      "engage": "research-client.js"
+    },
+    {
+      "module": "modules/company-signals/src/company-signals.js",
+      "engage": "vendor/drix-brain/src/intel/company-signals.js"
+    },
+    {
+      "module": "modules/pipeline/src/hydrate.js",
+      "engage": "hydrate.js",
+      "specifiers": {
+        "./llm": "./llm",
+        "./db": "./db",
+        "./usage": "./usage",
+        "./sdr-products": "./sdr-products",
+        "./agent-cache": "./agent-cache",
+        "drix-brain": "./brain"
+      }
+    },
+    {
+      "module": "modules/pipeline/src/llm.js",
+      "engage": "llm.js",
+      "specifiers": {
+        "drix-brain/src/llm/angle.js": "@drix/brain-llm/src/angle"
+      }
+    },
+    {
+      "module": "modules/pipeline/src/db.js",
+      "engage": "db.js"
+    },
+    {
+      "module": "modules/pipeline/src/usage.js",
+      "engage": "usage.js"
+    },
+    {
+      "module": "modules/pipeline/src/sdr-products.js",
+      "engage": "sdr-products.js",
+      "specifiers": {
+        "./llm": "./llm",
+        "./agent-cache": "./agent-cache"
+      }
+    },
+    {
+      "module": "modules/pipeline/src/agent-cache.js",
+      "engage": "agent-cache.js",
+      "specifiers": {
+        "./db": "./db"
+      }
+    }
+  ],
+  "glue": [
+    "modules/pain-points/src/glue.js",
+    "modules/strategy/src/glue.js",
+    "modules/role-research/src/glue.js"
+  ]
+}

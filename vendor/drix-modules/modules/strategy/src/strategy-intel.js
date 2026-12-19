@@ -5,36 +5,7 @@
 // generation is a SHARED capability — it belongs in the brain, not duplicated
 // per product. Pure generator: caching is the caller's concern.
 
-let callLLM = () => { throw new Error('strategy: callLLM not provided'); };
-const bind = (fn) => { if (fn) callLLM = fn; };
-// Attempt to repair a strategy response that has the data but in the wrong shape
-function repairStrategyResponse(obj) {
-  if (!obj || typeof obj !== 'object') return obj;
-  for (const key of Object.keys(obj)) {
-    const val = obj[key];
-    if (Array.isArray(val) && val.length > 0 && val[0]?.title && val[0]?.explanation) {
-      console.log(`[strategy-repair] Found strategies under key "${key}" instead of "strategies"`);
-      return { ...obj, strategies: val };
-    }
-  }
-  if (Array.isArray(obj) && obj.length > 0 && obj[0]?.title) {
-    console.log(`[strategy-repair] Response was a bare array, wrapping`);
-    return { strategies: obj, top_pick_id: obj[0]?.id || 's1', top_pick_reasoning: 'First strategy selected' };
-  }
-  if (Array.isArray(obj.strategies)) {
-    obj.strategies = obj.strategies.filter(s => s && (s.title || s.explanation));
-    obj.strategies.forEach((s, i) => {
-      if (!s.id) s.id = `s${i + 1}`;
-      if (!s.title) s.title = s.explanation?.slice(0, 50) || `Strategy ${i + 1}`;
-      if (!s.target_persona) s.target_persona = 'General';
-      if (!s.pain_anchor) s.pain_anchor = 'Business Challenge';
-      if (!s.strategy_force) s.strategy_force = 'balanced';
-      if (!s.confidence) s.confidence = 60;
-    });
-    if (!obj.top_pick_id && obj.strategies.length > 0) obj.top_pick_id = obj.strategies[0].id;
-  }
-  return obj;
-}
+const { callLLM, repairStrategyResponse } = require('@drix/brain-llm');
 
 const STRATEGIES_PROMPT = `You are the sales-strategy generator of TDE.
 
@@ -161,10 +132,6 @@ OUTPUT (JSON only, same shape as the standard strategy generator — /api/hydrat
   "top_pick_reasoning": "<one sentence — why this one wins given lens balance + confidence + first-step ease>"
 }`;
 
-// Added in the module: the brief's weighting (company 50 / role 35 / sub-industry 10 / industry 5, thin layers moved)
-// decides how many of the strategies should lean on each layer.
-const MIX_RULE = `\n\nSTRATEGY MIX: if the input contains strategy_mix (e.g. {"company":3,"role":2}), exactly that many strategies must be anchored mainly on that layer's pain (company-specific facts, the role's own pains, the sub-industry pattern, the industry force). Layers with 0 get none. Without strategy_mix, behave as before.`;
-
 // Appended when the rep sells a whole product line (the Arctic Wolf SDR page).
 const PORTFOLIO_ADDENDUM = `
 
@@ -190,7 +157,7 @@ const hasValidStrategies = (obj) => Array.isArray(obj && obj.strategies) && obj.
 async function generateStrategies(input, opts = {}) {
   const { flowMode = 'default', portfolio = false } = opts;
   const stratInput = typeof input === 'string' ? input : JSON.stringify(input);
-  const prompt = (flowMode === 'ai-opps' ? STRATEGIES_PROMPT_AI_OPPS : STRATEGIES_PROMPT) + (portfolio ? PORTFOLIO_ADDENDUM : '') + MIX_RULE;
+  const prompt = (flowMode === 'ai-opps' ? STRATEGIES_PROMPT_AI_OPPS : STRATEGIES_PROMPT) + (portfolio ? PORTFOLIO_ADDENDUM : '');
 
   // Primary model, then more tokens, then a Claude fallback (verbatim from god file).
   const attempts = [
@@ -218,4 +185,4 @@ async function generateStrategies(input, opts = {}) {
   return hasValidStrategies(strategies) ? strategies : { strategies: [] };
 }
 
-module.exports = { bind, repairStrategyResponse, generateStrategies, hasValidStrategies, STRATEGIES_PROMPT, STRATEGIES_PROMPT_AI_OPPS };
+module.exports = { generateStrategies, hasValidStrategies, STRATEGIES_PROMPT, STRATEGIES_PROMPT_AI_OPPS };

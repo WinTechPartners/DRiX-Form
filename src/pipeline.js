@@ -4,6 +4,7 @@ const { companyDomain } = require('./util');
 const { buildInMeantime } = require('./inmeantime');
 const { renderAck, renderBrief } = require('./emails');
 const { makeTde } = require('./tde');
+const { buildLead, sharedLead } = require('./engage-lead');
 
 const newId = () => `frm_${crypto.randomBytes(9).toString('hex')}`;
 const band = (n) => (!n ? 'unknown size' : n <= 50 ? '1-50 employees' : n <= 200 ? '51-200 employees' : n <= 1000 ? '201-1000 employees' : 'over 1000 employees');
@@ -73,84 +74,41 @@ function makePipeline({ store, callModule, send, forms, tde = makeTde(), env = p
       return { ack, meta: out, answers: inMeantime?.items || [] };
     })();
 
-    // lane B
+    const base = String(env.PUBLIC_URL || 'https://drix-form-staging-modules.up.railway.app').replace(/\/+$/, '');
+    // lane B: Engage's own build, run by the `pipeline` module once per product they chose. The module is
+    // Engage's hydrate.js unchanged, so the research, pains, strategies and question blocks are Engage's.
+    // Engage Lite is the same run with the outreach switched off (forms.js LITE).
+    const LITE = { questions: true, card: true, drip: false, linkedin: false, calls: false, landing: false, linkedin_solo: false };
     const laneB = (async () => {
-      const R = { cards: {}, pains: {}, tde: null };
+      const R = { byProduct: [] };
       if (!rec.domain) {
         errors.company = hasEnd
           ? `No website was given for ${target.name}, so it was not researched. A company's site is never guessed from its name.`
           : 'The email is a personal address. A company site is never guessed from the company name.';
         return R;
       }
-
-      const prof = await timed('company profile', () => tde.companyProfile(rec.domain, target.name));
-      const p = prof?.profile || {};
-      R.tde = prof && { profile: p, atom_count: prof.atoms.length, warm: prof.warm, source: prof.source };
-      const industry = p.industry || null; let subindustry = p.subindustry || p.sub_industry || null;
-      const lead = hasEnd ? null : (p.leadership || []).find((x) => x?.name && rec.form.name && x.name.toLowerCase() === rec.form.name.toLowerCase());
-      const title = lead?.title || selected[0]?.likely_role || 'Head of IT or Security';
-      R.role_basis = lead ? `${rec.form.name} is listed as ${lead.title}` : `assumed from the product asked about (${selected.length ? selected.map((x) => x.category).join(', ') : 'no product chosen'}); the form does not ask for a title`;
-      const roleEntity = `${title}|${industry || 'unknown industry'}|${band(Number(p.employee_estimate) || null)}`;
-      R.inputs = { industry, subindustry, role: roleEntity };
-
-      const [company, ind, sub, role] = await Promise.all([
-        timed('company-research', () => callModule('company-research', { domain: rec.domain, companyName: target.name }, { timeoutMs: 150000 })),
-        industry ? timed('industry-research', () => callModule('industry-research', { entity: industry }, { timeoutMs: 150000 })) : null,
-        subindustry ? timed('subindustry-research', () => callModule('subindustry-research', { entity: subindustry }, { timeoutMs: 150000 })) : null,
-        timed('role-research', () => callModule('role-research', { entity: roleEntity }, { timeoutMs: 150000 })),
-      ]);
-      const solutions = await Promise.all(selected.map(async (x) => {
-        await ensureVendor(x);
-        return timed(`solution-research ${x.name}`, () => callModule('solution-research', { name: `${x.name} ${x.category}`, url: x.url, category: x.category }, { timeoutMs: 150000 }));
-      }));
-      R.company = company; R.cards.industry = ind; R.cards.subindustry = sub; R.cards.role = role;
-      // TDE sometimes has no sub-industry. Company research already knows whether the company is a regulated bank,
-      // so name the sub-industry from that (an input to the module, never a change to it) and run it afterwards.
-      if (!subindustry && (company?.package?.isBankRegulated || /bank/i.test(industry || ''))) {
-        const emp = Number(p.employee_estimate) || null;
-        subindustry = emp && emp > 1000 ? 'Regional banking' : 'Community banking';
-        R.subindustry_basis = `No sub-industry was on file; the industry is banking${company?.package?.isBankRegulated ? ' and the bank-regulator lookup found a record' : ''}, so "${subindustry}" was used`;
-        R.inputs.subindustry = subindustry;
-        R.cards.subindustry = await timed('subindustry-research', () => callModule('subindustry-research', { entity: subindustry }, { timeoutMs: 150000 }));
-      }
-      if (!industry) errors['industry-research'] = 'No industry on file for this company';
-      if (!subindustry) errors['subindustry-research'] = 'No sub-industry on file for this company';
-
-      const painIn = (level, entity) => ({ level, entity, cards: R.cards, inputs: { level, role: roleEntity } });
-      const [pc, ps, pi, pr] = await Promise.all([
-        timed('pain-points company', () => callModule('pain-points', painIn('company', rec.domain), { timeoutMs: 150000 })),
-        subindustry ? timed('pain-points subindustry', () => callModule('pain-points', painIn('subindustry', subindustry), { timeoutMs: 150000 })) : null,
-        industry ? timed('pain-points industry', () => callModule('pain-points', painIn('industry', industry), { timeoutMs: 150000 })) : null,
-        timed('pain-points role', () => callModule('pain-points', painIn('role', roleEntity), { timeoutMs: 150000 })),
-      ]);
-      R.pains = { company: pc, subindustry: ps, industry: pi, role: pr };
-
-      const briefCards = { company: pc, role: R.cards.role, subindustry: R.cards.subindustry, industry: R.cards.industry };
-      R.brief = await timed('brief', () => callModule('brief', { cards: briefCards, strategyCount: 5 }, { timeoutMs: 30000 }));
-
-      const grouped = {};
-      for (const [lvl, key] of [['company', 'company_pain'], ['subindustry', 'subindustry_pain'], ['industry', 'industry_pain'], ['role', 'role_pain']]) {
-        const c = R.pains[lvl]; if (c?.findings?.length) grouped[key] = c.findings.map((f) => { const { level, ...pain } = f.data || {}; return { ...pain, sources: f.sources }; });
-      }
-      const customer = { name: target.name, summary: p.description || p.summary || '', atoms: prof?.atoms || [] };
-      // One strategy and one set of question blocks per product they chose.
+      const forms = (x) => ({
+        kind: 'inbound_form', vendor: cfg.seller.name, received_at: new Date().toISOString(),
+        topic: { kind: 'specific', topic: x.name, ask: rec.form.notes || null },
+        also: { items: [], note: null },
+        fields: { name: rec.form.name, email: rec.form.email, title: null, company: rec.form.company,
+          message: [rec.form.notes, hasEnd ? `For their customer ${target.name} (${rec.domain}).` : null].filter(Boolean).join(' ') || null },
+      });
+      const brief = (x) => [
+        `INBOUND INQUIRY. ${rec.form.name} at ${rec.form.company}${hasEnd ? `, a partner of ${cfg.seller.name},` : ''} filled out the ${cfg.seller.name} web form${hasEnd ? ` for their customer ${target.name}` : ''} asking about ${x.name}. This is why the rep is calling, and it outranks everything else.`,
+        rec.form.notes ? `What they wrote: "${String(rec.form.notes).slice(0, 1500)}"` : 'They left no notes.',
+        `They asked about: ${x.name}. Every pain point must bear on ${x.name} and the problems around it at this company. Leave out pains that have nothing to do with it.`,
+      ].join('\n');
       R.byProduct = await Promise.all(selected.map(async (x, i) => {
-        const solution = solutions[i];
-        const solutionIntel = solution?.text || solution || null;
-        const out = { name: x.name, domain: x.domain, solution };
-        out.strategy = await timed(`strategy ${x.name}`, () => callModule('strategy', {
-          input: { customer, solution: solutionIntel, pains: grouped, how_we_got_this_contact: `${rec.form.name} at ${rec.form.company}${hasEnd ? ', a partner of ' + cfg.seller.name + ',' : ''} filled in the ${cfg.seller.name} web form${hasEnd ? ' for their customer ' + target.name : ''} asking about ${x.name}: ${rec.form.notes || 'no notes'}`, rep_wants_to_pitch: x.name },
-          strategy_mix: R.brief?.strategy_mix, flowMode: 'default',
-        }, { timeoutMs: 180000 }));
-        const all = out.strategy?.strategies || [];
-        out.chosen = all.find((st) => st.id === out.strategy?.top_pick_id) || all[0] || null;
-        if (out.chosen) {
-          out.questions = await timed(`question-blocks ${x.name}`, () => callModule('question-blocks', {
-            customer, solutionIntel, painGroups: grouped, chosenStrategy: out.chosen,
-            customerName: target.name, customerWebsite: `https://${rec.domain}`, industryName: industry,
-          }, { timeoutMs: 180000 }));
-        } else errors[`question-blocks ${x.name}`] = 'No strategy came back, so there is no angle to write questions for.';
-        return out;
+        await ensureVendor(x);
+        const input = { url: `https://${rec.domain}`, company_name: target.name, solution_url: x.url, contact: { title: x.likely_role || null }, deliverables: LITE, brief: brief(x) };
+        const out = await timed(`engage build ${x.name}`, () => callModule('pipeline', { input }, { timeoutMs: 600000 }));
+        if (!out) return { name: x.name, domain: x.domain, error: errors[`engage build ${x.name}`] };
+        for (const [agent, st] of Object.entries(out.agents || {})) if (st.state === 'failed' || st.state === 'skipped') errors[`${agent} (${x.name})`] = st.error || st.state;
+        let lead = null;
+        try { lead = sharedLead(buildLead(out, { input, vendor: x, forms: forms(x) })); }
+        catch (e) { errors[`lead page ${x.name}`] = e.message; }
+        return { name: x.name, domain: x.domain, url: `${base}/r/${id}?p=${i}`, ok: !!out.ok, agents: out.agents, elapsed_ms: out.elapsed_ms, lead };
       }));
       return R;
     })();
@@ -162,7 +120,7 @@ function makePipeline({ store, callModule, send, forms, tde = makeTde(), env = p
     rec.ack = meta;
     rec.research = { ...research, errors };
     rec.timings = { total_ms: now() - T0, ack_ready_ms: meta.ready_ms, steps };
-    const detailUrl = `${String(env.PUBLIC_URL || 'https://drix-form-staging-modules.up.railway.app').replace(/\/+$/, '')}/r/${rec.id}`;
+    const detailUrl = `${base}/r/${rec.id}`;
     const brief = renderBrief({ rec, seller: cfg.seller, ack, detailUrl });
     rec.brief_html = brief.html;
     const s = await send({ to: cfg.notify, subject: brief.subject, html: brief.html, text: brief.text, replyTo: rec.form.email });

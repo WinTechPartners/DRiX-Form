@@ -1,23 +1,21 @@
 'use strict';
 const contract = require('../contract.json');
-const prov = require('./provision');
-const payloads = require('./payloads');
-const { httpElevenLabs } = require('./elevenlabs');
-const { memoryAgentStore } = require('./store');
-
+const agents = require('@drix/chat-bot/src/agents');
 /**
- * run({ action, ... }, { elevenlabs, agentStore, build?, voices?, ttlMs? })
- *  sma | partner | buyer -> { agent_id, reused }       account (upsert) -> { agent_id }       sync { accountId } -> { agent_id }
+ * Engage's ElevenLabs agents, byte-identical (the code lives in chat-bot's agents.js, because Engage keeps text and voice in one file).
+ *  sma | partner | buyer -> agents.provisionSma | provisionStrategyPartner | provisionBuyer
+ *  account { agentId?, name, prompt } -> agents.upsertAccountAgent
+ *  prompt { context } -> agents.accountVoicePrompt     lead { cad } -> agents.leadBrief
  */
-const run = async ({ action, ...p }, deps = {}) => {
-  const d = { elevenlabs: deps.elevenlabs || httpElevenLabs(), agentStore: deps.agentStore || memoryAgentStore(), ...deps };
+const run = async ({ action, ...p }) => {
   switch (action) {
-    case 'sma': return prov.provisionSma(p, d);
-    case 'partner': return prov.provisionStrategyPartner(p, d);
-    case 'buyer': return prov.provisionBuyer(p, d);
-    case 'account': return { agent_id: await prov.upsertAccountAgent(p, d) };
-    case 'sync': return { agent_id: await prov.syncAccountAgent(p.accountId, d) };
-    default: throw new Error('action must be sma, partner, buyer, account or sync');
+    case 'sma': return agents.provisionSma(p);
+    case 'partner': return agents.provisionStrategyPartner(p);
+    case 'buyer': return agents.provisionBuyer(p);
+    case 'account': return agents.upsertAccountAgent(p);
+    case 'prompt': return agents.accountVoicePrompt(p.context);
+    case 'lead': return agents.leadBrief(p.cad, p.opts);
+    default: throw new Error('action must be sma, partner, buyer, account, prompt or lead');
   }
 };
-module.exports = { contract, run, ...prov, ...payloads, httpElevenLabs, memoryAgentStore };
+module.exports = { contract, run, agents };

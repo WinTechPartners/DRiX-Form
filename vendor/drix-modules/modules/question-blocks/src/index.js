@@ -1,5 +1,6 @@
 'use strict';
 const contract = require('../contract.json');
-const di = require('./discovery-intel');
-const run = async (input, deps) => { di.bind(deps && deps.callLLM); return di.generateDiscoveryIntel(input); };
-module.exports = { contract, run, ...di };
+const discoveryIntel = require('./discovery-intel');
+/** run({customer, solutionIntel, painGroups, chosenStrategy, customerName, customerWebsite, industryName}) -> Engage's discovery intel, exactly. */
+const run = async (input) => discoveryIntel.generateDiscoveryIntel(input || {});
+module.exports = { contract, run, discoveryIntel };

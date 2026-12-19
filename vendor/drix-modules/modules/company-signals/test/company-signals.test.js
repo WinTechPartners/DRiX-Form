@@ -1,5 +1,8 @@
+'use strict';
 const test = require('node:test'); const assert = require('node:assert/strict');
 const m = require('..');
-test('domain normalisation and the module surface (network lookups are not exercised offline)', () => {
-  assert.equal(m.extractDomain('https://www.Acme.com/x'), 'acme.com'); assert.equal(typeof m.getEmailSecurityPosture, 'function');
+test('company-signals: loads, carries its contract, exposes run()', () => {
+  assert.equal(m.contract.name, 'company-signals');
+  assert.equal(typeof m.run, 'function');
 });
+// Whether the lifted files still equal Engage is checked by scripts/verify-engage.js and test/engage.test.js (needs ENGAGE_DIR).

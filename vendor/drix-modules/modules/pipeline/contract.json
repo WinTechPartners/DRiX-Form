@@ -1,0 +1,11 @@
+{
+  "name": "pipeline",
+  "version": "1.0.0",
+  "kind": "orchestrator",
+  "description": "Engage's build graph (hydrate.js), byte-identical: the agents that run in waves (company, brand, sources, signals, solution, pain, strategy, role, sequence, direction, person, card), per-agent failure, the agent archive and the usage meter. Wires every other module together the way Engage's files call each other. db.js is Engage's own and degrades to no-ops without DATABASE_URL.",
+  "input": {
+    "input": "Engage's hydrate input: { url, company_name, solution_url, contact, deliverables, ... }"
+  },
+  "output": "Engage's hydrate result",
+  "origin": "DRiX-Engage hydrate.js, llm.js, db.js, usage.js, sdr-products.js, agent-cache.js, verbatim"
+}

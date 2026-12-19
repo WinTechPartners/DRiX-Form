@@ -1,18 +1,11 @@
 {
   "name": "solution-research",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "kind": "research",
-  "description": "What is being sold: TDE-first read of the vendor's own material plus one live web pass on the category. Cache-first, fails open.",
+  "description": "What the rep sells, read the way Engage reads it: tde-client's getSolution (TDE atoms, then the extraction prompt that says what a rep may truthfully say).",
   "input": {
-    "name": "string",
-    "url": "string",
-    "category": "?",
-    "refresh": "?"
+    "solution_url": "string"
   },
-  "output": {
-    "text": "string|null",
-    "cached": "boolean",
-    "sources": "[]"
-  },
-  "origin": "ported from DRiX-Brain, behaviour unchanged unless noted"
+  "output": "Engage's solution profile",
+  "origin": "DRiX-Engage tde-client.js getSolution, verbatim (the file lives in company-research)"
 }

@@ -1,19 +1,12 @@
 {
   "name": "strategy",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "kind": "deliverable",
-  "description": "Five strategies (persona x pain) from the brief, anti-fabrication rules intact; strategy_mix tells it how many should lean on each layer.",
+  "description": "Engage's strategy step, lifted unchanged: five strategies (retried up to three times to get five), each with its own two ways in, and the top pick. The earlier module's added strategy-mix rule is removed.",
   "input": {
-    "input": "strategy input JSON (sender, solution, customer atoms, pains)",
-    "strategy_mix": "from the brief module",
-    "flowMode": "default|ai-opps",
-    "deps": [
-      "callLLM"
-    ]
+    "results": "{ identity: {name, summary, atoms}, pain: <pain-points output>, solution?: object }",
+    "input": "{ brief?, sdr?: {matchedStrategy?, lead_source?, focus_product?, portfolio?} }"
   },
-  "output": {
-    "strategies": "[{id,title,target_persona,pain_anchor,explanation,customer_pain,first_step,confidence}]",
-    "top_pick_id": "string"
-  },
-  "origin": "ported from DRiX-Brain, behaviour unchanged unless noted"
+  "output": "{ chosen, all, uncacheable } or null, exactly as Engage's strategy agent",
+  "origin": "DRiX-Engage hydrate.js 'strategy' agent + vendor/drix-brain strategy-intel.js, verbatim"
 }

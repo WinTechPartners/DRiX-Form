@@ -1,0 +1,10 @@
+{
+  "name": "@drix/support",
+  "version": "1.0.0",
+  "description": "Engage's own support files the deliverable writers share, byte-identical: sanitize, complete, strategy-core, person-client.",
+  "private": true,
+  "main": "src/sanitize.js",
+  "dependencies": {
+    "pdf-parse": "^2.4.5"
+  }
+}

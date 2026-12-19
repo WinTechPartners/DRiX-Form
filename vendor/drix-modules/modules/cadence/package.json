@@ -1,0 +1,19 @@
+{
+  "name": "@drix/cadence",
+  "version": "1.0.0",
+  "main": "src/index.js",
+  "private": true,
+  "scripts": {
+    "test": "node --test",
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@drix/contract": "*",
+    "@drix/support": "*",
+    "@drix/consequence": "*",
+    "@drix/drip-campaign": "*",
+    "@drix/linkedin-direct": "*",
+    "@drix/landing-page": "*",
+    "@drix/question-blocks": "*"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "name": "cadence",
+  "version": "1.0.0",
+  "kind": "deliverable",
+  "description": "Engage's sequence builder (buildCadence), byte-identical: questions, the five-email drip, LinkedIn touches, standalone LinkedIn, the call scripts, the landing page, the pain tiers, opportunity scoring and the weave into one timeline. It calls the other modules the way Engage's own files call each other.",
+  "input": {
+    "account": "{domain, company_name, summary, atoms, industry, employee_count}",
+    "contact": "object",
+    "solution": "object",
+    "signals": "[]",
+    "painGroups": "pain-points output",
+    "chosenStrategy": "object",
+    "strategies": "[]",
+    "profile": "object",
+    "direction": "object",
+    "senderDomain": "?",
+    "repEmail": "?",
+    "only": "{drip,questions,linkedin,calls,landing,...}",
+    "withSolo": "bool",
+    "otherRoles": "?"
+  },
+  "output": "what Engage's buildCadence returns",
+  "origin": "DRiX-Engage cadence.js, verbatim",
+  "adapters": {
+    "callLLM": "(system, userJson, opts) -> parsed JSON; handed in as Engage hands in llm.callLLM"
+  }
+}

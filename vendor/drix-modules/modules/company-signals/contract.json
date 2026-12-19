@@ -1,13 +1,13 @@
 {
   "name": "company-signals",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "kind": "research",
-  "description": "Free company signals (email security posture, tech stack, org/hiring). No LLM, safe for a no-cost pulse. NOTE: three functions here differ from the copies inside company-research; reconcile.",
+  "description": "Engage's trigger watch, byte-identical: the pulse (email posture, tech, hiring, news and filings through DRiX Research), the free company-signals functions and the research client. No LLM call.",
   "input": {
-    "domain": "string"
+    "domain": "string",
+    "companyName": "string",
+    "opts": "{braveKey, signalPack}"
   },
-  "output": {
-    "signals": "object"
-  },
-  "origin": "ported from DRiX-Brain, behaviour unchanged unless noted"
+  "output": "pulseCompany result: { signals, cost }",
+  "origin": "DRiX-Engage pulse.js, signals.js, research-client.js and vendor company-signals.js, verbatim"
 }

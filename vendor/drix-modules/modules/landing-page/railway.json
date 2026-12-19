@@ -1,3 +1,11 @@
-{ "$schema": "https://railway.app/railway.schema.json",
-  "build": { "builder": "NIXPACKS", "buildCommand": "npm install --workspaces=false || true" },
-  "deploy": { "startCommand": "node modules/landing-page/server.js", "healthcheckPath": "/healthz" } }
+{
+  "$schema": "https://railway.app/railway.schema.json",
+  "build": {
+    "builder": "NIXPACKS",
+    "buildCommand": "npm install --workspaces=false || true"
+  },
+  "deploy": {
+    "startCommand": "node modules/landing-page/server.js",
+    "healthcheckPath": "/healthz"
+  }
+}

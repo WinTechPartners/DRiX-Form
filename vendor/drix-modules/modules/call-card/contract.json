@@ -1,0 +1,12 @@
+{
+  "name": "call-card",
+  "version": "1.0.0",
+  "kind": "deliverable",
+  "description": "Engage's pre-call card (plays.js), byte-identical: the opener, voicemail and the five objections with their counters, written against the consequence layer and the presumption checker. This is where Engage writes objection counters.",
+  "input": "Engage buildCard arguments",
+  "output": "Engage's card",
+  "origin": "DRiX-Engage plays.js, verbatim",
+  "adapters": {
+    "callLLM": "injected"
+  }
+}

@@ -1,8 +1,8 @@
 {
   "name": "objections",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "kind": "deliverable",
-  "description": "The objection library and its learning loop: score counters on what the prospect did next (Wilson lower bound, explores challengers on purpose, retires losers) and match what a prospect says to the pre-written counter locally in the browser. Counter WRITING still lives in Engage plays; it moves in when the strategy and plays modules do.",
+  "description": "The objection library and its learning loop, byte-identical to Engage (objection-db.js, pushback.js): score counters on what the prospect did next, rank and retire. Engage writes the counters inside the call card (see call-card), so the separate writer the earlier version carried is removed.",
   "input": {
     "action": "score|select|rank|retire",
     "payload": "see src"

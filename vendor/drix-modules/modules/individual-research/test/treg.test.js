@@ -25,7 +25,7 @@ test('not configured: nothing is called and nobody is found', () => withEnv({ KE
   assert.equal(await treg.profile('https://www.linkedin.com/in/x'), null);
 }));
 
-test('name + company finds one profile, which maps to the shape the scan reads', () => withEnv({ TREG_API_KEY: 'k' }, async () => {
+test('name + company finds one profile, which maps to the shape the scan reads', () => withEnv({ TREG_API_KEY: 'k', TREG_PAID_LOOKUPS: 'on' }, async () => {
   const s = stub([SEARCH_ONE, PROFILE]);
   const p = await treg.lookup({ name: 'Pat Example, CISSP', company: 'Example Bank' }, { fetchImpl: s.fetchImpl });
   assert.equal(s.asked[0][1].headers['X-Treg-Token'], 'k');
@@ -39,7 +39,7 @@ test('name + company finds one profile, which maps to the shape the scan reads',
   assert.deepEqual(p.certifications, ['CISSP']);
 }));
 
-test('a LinkedIn URL skips the search; through KeyProxy the app token is used', () => withEnv({ KEYPROXY_URL: 'https://kp.example', KEYPROXY_TOKEN: 'pk_1', TREG_API_KEY: '' }, async () => {
+test('a LinkedIn URL skips the search; through KeyProxy the app token is used', () => withEnv({ KEYPROXY_URL: 'https://kp.example', KEYPROXY_TOKEN: 'pk_1', TREG_API_KEY: '', TREG_PAID_LOOKUPS: 'on' }, async () => {
   const s = stub([PROFILE]);
   const p = await treg.lookup({ linkedin_url: 'https://www.linkedin.com/in/pat-example-1' }, { fetchImpl: s.fetchImpl });
   assert.equal(s.asked.length, 1);
@@ -48,7 +48,7 @@ test('a LinkedIn URL skips the search; through KeyProxy the app token is used', 
   assert.equal(p.headline, 'EVP, CIO');
 }));
 
-test('two matches is ambiguous and nothing is fetched', () => withEnv({ TREG_API_KEY: 'k' }, async () => {
+test('two matches is ambiguous and nothing is fetched', () => withEnv({ TREG_API_KEY: 'k', TREG_PAID_LOOKUPS: 'on' }, async () => {
   const two = { elements: [SEARCH_ONE.elements[0], { ...SEARCH_ONE.elements[0], linkedinUrl: 'https://www.linkedin.com/in/pat-example-2' }] };
   const s = stub([two]);
   assert.equal(await treg.lookup({ name: 'Pat Example', company: 'Example Bank' }, { fetchImpl: s.fetchImpl }), null);
@@ -57,7 +57,7 @@ test('two matches is ambiguous and nothing is fetched', () => withEnv({ TREG_API
 
 const stubH = (json, headers = {}) => { const asked = []; return { asked, fetchImpl: async (url, o) => { asked.push([String(url), o]); return { ok: true, status: 200, headers: { get: (k) => headers[k.toLowerCase()] ?? null }, json: async () => json }; } }; };
 
-test('findEmail: routed call, cost cap sent, cost read from X-Treg-Cost-Micro', () => withEnv({ TREG_API_KEY: 'k' }, async () => {
+test('findEmail: routed call, cost cap sent, cost read from X-Treg-Cost-Micro', () => withEnv({ TREG_API_KEY: 'k', TREG_PAID_LOOKUPS: 'on' }, async () => {
   const s = stubH({ output: { email: 'pat@example.com' }, _treg: { domain_match: true } }, { 'x-treg-cost-micro': '950', 'x-treg-served-by': 'crawl4ai' });
   const r = await treg.findEmail({ linkedin_url: 'https://www.linkedin.com/in/pat-example-1', domain: 'example.com' }, { fetchImpl: s.fetchImpl });
   assert.match(s.asked[0][0], /\/call\/treg\.people\.email\.find$/);
@@ -66,7 +66,7 @@ test('findEmail: routed call, cost cap sent, cost read from X-Treg-Cost-Micro', 
   assert.equal(r.email, 'pat@example.com'); assert.equal(r.cost_usd, 0.00095); assert.equal(r.provider, 'crawl4ai');
 }));
 
-test('findEmail: a miss is not found; no identity makes no call', () => withEnv({ TREG_API_KEY: 'k' }, async () => {
+test('findEmail: a miss is not found; no identity makes no call', () => withEnv({ TREG_API_KEY: 'k', TREG_PAID_LOOKUPS: 'on' }, async () => {
   const s = stubH({ output: { email: null } }, { 'x-treg-result-state': 'empty', 'x-treg-cost-micro': '0' });
   assert.equal((await treg.findEmail({ linkedin_url: 'https://www.linkedin.com/in/x' }, { fetchImpl: s.fetchImpl })).found, false);
   const t = stubH({});
@@ -74,9 +74,29 @@ test('findEmail: a miss is not found; no identity makes no call', () => withEnv(
   assert.equal(t.asked.length, 0);
 }));
 
-test('searchByTitle: domain + title, maps rows', () => withEnv({ TREG_API_KEY: 'k' }, async () => {
+test('findEmail: off by default, makes no call even when treg is configured', () => withEnv({ TREG_API_KEY: 'k', TREG_PAID_LOOKUPS: '', TREG_EMAIL_LOOKUP: '' }, async () => {
+  const s = stubH({});
+  const r = await treg.findEmail({ linkedin_url: 'https://www.linkedin.com/in/x', domain: 'example.com' }, { fetchImpl: s.fetchImpl });
+  assert.equal(r.reason, 'disabled'); assert.equal(r.found, false); assert.equal(s.asked.length, 0);
+}));
+
+test('searchByTitle: off by default, makes no call', () => withEnv({ TREG_API_KEY: 'k', TREG_PAID_LOOKUPS: '', TREG_EMAIL_LOOKUP: '' }, async () => {
+  const s = stubH({});
+  assert.equal((await treg.searchByTitle({ title: 'CIO', domain: 'example.com' }, { fetchImpl: s.fetchImpl })).reason, 'disabled');
+  assert.equal(s.asked.length, 0);
+}));
+
+test('searchByTitle: domain + title, maps rows', () => withEnv({ TREG_API_KEY: 'k', TREG_PAID_LOOKUPS: 'on' }, async () => {
   const s = stubH({ output: { people: [{ name: 'Pat Example', job_title: 'CIO', linkedin_url: 'https://www.linkedin.com/in/p' }] } }, { 'x-treg-cost-micro': '950' });
   const r = await treg.searchByTitle({ title: 'CIO', domain: 'example.com' }, { fetchImpl: s.fetchImpl });
   assert.deepEqual(JSON.parse(s.asked[0][1].body).where, { company: { domain: 'example.com' }, person: { title: 'CIO' } });
   assert.equal(r.candidates[0].title, 'CIO');
+}));
+
+test('switch off: profile and name search make no call either', () => withEnv({ TREG_API_KEY: 'k', TREG_PAID_LOOKUPS: '', TREG_EMAIL_LOOKUP: '' }, async () => {
+  const s = stub([SEARCH_ONE, PROFILE]);
+  assert.equal(treg.configured(), false);
+  assert.equal(await treg.lookup({ name: 'Pat Example', company: 'X' }, { fetchImpl: s.fetchImpl }), null);
+  assert.equal(await treg.profile('https://www.linkedin.com/in/x', { fetchImpl: s.fetchImpl }), null);
+  assert.equal(s.asked.length, 0);
 }));

@@ -1,3 +1,16 @@
-{ "name": "@drix/chat-bot", "version": "1.0.0", "main": "src/index.js", "private": true,
-  "scripts": { "test": "node --test", "start": "node server.js" },
-  "dependencies": { "@drix/contract": "*", "@drix/consequence": "*", "@drix/objections": "*", "@drix/sanitize": "*", "@drix/llm": "*" } }
+{
+  "name": "@drix/chat-bot",
+  "version": "2.0.0",
+  "main": "src/index.js",
+  "private": true,
+  "scripts": {
+    "test": "node --test",
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@drix/contract": "*",
+    "@drix/consequence": "*",
+    "@drix/objections": "*",
+    "@drix/support": "*"
+  }
+}

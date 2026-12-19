@@ -1,39 +1,13 @@
 {
   "name": "pain-points",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "kind": "deliverable",
-  "level": "company|subindustry|industry|role",
-  "description": "Pain points at one level, drawn only from cited findings on other cards. Counts: company 6, sub-industry 4, industry 2, role 4. One module for all four levels, so the pain logic exists once.",
+  "description": "Engage's pain step, lifted unchanged: six company pains, four sub-industry, two industry, each naming a primary and a secondary persona. Written as the case for why this company needs what is sold. Replaces the earlier from-scratch module.",
   "input": {
-    "level": "company|subindustry|industry|role",
-    "entity": "string",
-    "cards": "{company,role,subindustry,industry: card}",
-    "deps": [
-      "callLLM"
-    ]
+    "results": "{ identity: {name, summary, atoms, industry, subindustry, profile}, solution?: object, sources?: {corpus} }",
+    "input": "{ industry? }"
   },
-  "output": {
-    "card": {
-      "status": "ok|thin|failed",
-      "findings": [
-        {
-          "claim": "string",
-          "sources": [
-            {
-              "url": "https url"
-            }
-          ],
-          "data": "module specific"
-        }
-      ]
-    }
-  },
-  "ttl_days": 30,
-  "min_findings": 2,
-  "counts": {
-    "company": 6,
-    "subindustry": 4,
-    "industry": 2,
-    "role": 4
-  }
+  "output": "Engage's painIntel.extractPainPoints result (company_pain, subindustry_pain, industry_pain, ...)",
+  "origin": "DRiX-Engage hydrate.js 'pain' agent + vendor/drix-brain pain-intel.js, verbatim",
+  "adapters": "none: calls the Brain LLM client (@drix/brain-llm), which reads OPENROUTER_API_KEY and OPENROUTER_MODEL_ID like Engage does"
 }

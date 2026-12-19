@@ -2,10 +2,16 @@
   "name": "drix-modules",
   "private": true,
   "description": "DRiX modules: one package per capability. Four tiny shared libraries (packages/), everything else is a module (modules/) with its own contract, tests and optional server.",
-  "workspaces": ["packages/*", "modules/*"],
+  "workspaces": [
+    "packages/*",
+    "modules/*"
+  ],
   "scripts": {
     "test": "node --test",
-    "check": "node scripts/check-contracts.js"
+    "check": "node scripts/check-contracts.js",
+    "verify:engage": "node scripts/verify-engage.js $ENGAGE_DIR"
   },
-  "engines": { "node": ">=18" }
+  "engines": {
+    "node": ">=18"
+  }
 }
