@@ -1,5 +1,5 @@
 'use strict';
-const { oneLine, companyDomain } = require('./util');
+const { oneLine, companyDomain, isFreemail } = require('./util');
 
 // "https://www.Acme.com/about" -> "acme.com". Anything that is not a plain hostname is rejected, never guessed at.
 function siteHost(v) {
@@ -11,8 +11,9 @@ const EMAIL = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/;
 const LIMITS = { name: 120, email: 254, company: 160, title: 120, product: 200, notes: 2000 };
 
 /** Returns { ok, value } or { ok:false, errors }. A filled honeypot ('website_url') is reported as spam.
- * fields: a short form's own list of what it asks for (e.g. ['email', 'title']); only those are required. */
-function validate(body, products = [], fields = null) {
+ * fields: a short form's own list of what it asks for (e.g. ['email', 'title']); only those are required.
+ * workEmail: refuse personal addresses such as Gmail. */
+function validate(body, products = [], fields = null, { workEmail = false } = {}) {
   const b = body && typeof body === 'object' ? body : {};
   if (String(b.website_url || '').trim()) return { ok: false, spam: true, errors: {} };
   const value = {
@@ -27,6 +28,7 @@ function validate(body, products = [], fields = null) {
     notes: String(b.notes ?? '').replace(/\r/g, '').trim().slice(0, LIMITS.notes),
   };
   const errors = {};
+  if (workEmail && EMAIL.test(value.email) && isFreemail(value.email.split('@')[1])) errors.email = 'Please use your work email address.';
   if (Array.isArray(fields) && fields.length) {
     // A short form: ask only for what it lists. The company is read from a work email's domain.
     if (!EMAIL.test(value.email)) errors.email = 'Please enter a valid email address.';

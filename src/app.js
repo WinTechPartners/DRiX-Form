@@ -103,7 +103,7 @@ function makeApp({ forms, store, pipeline, tde = null, env = process.env, log = 
         if (!forms[key]) return send(404, { error: 'no such form' });
         const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
         if (overLimit(ip)) return send(429, { error: 'Too many requests. Please try again later.' });
-        const v = validate(await readBody(req), forms[key].products || [], forms[key].fields);
+        const v = validate(await readBody(req), forms[key].products || [], forms[key].fields, { workEmail: !!forms[key].work_email });
         // A bot gets the same friendly answer as a person, and nothing happens.
         if (v.spam) return send(202, { id: 'ok', message: forms[key].thanks });
         if (!v.ok) return send(400, { errors: v.errors });
