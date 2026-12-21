@@ -25,11 +25,11 @@ function renderAck({ form, seller, inMeantime }) {
   const ask = form.product || form.notes.slice(0, 120);
   const html = `<div ${WRAP}>
 <p ${P}>Hi ${esc(first)},</p>
-<p ${P}>Thank you for your request about <strong>${esc(ask)}</strong>. Someone from ${esc(seller.name)} will be with you in a little while.</p>
+<p ${P}>Thank you for your request${ask ? ` about <strong>${esc(ask)}</strong>` : ''}. Someone from ${esc(seller.name)} will be with you in a little while.</p>
 ${meantime}
 <p ${P}>Just reply to this email if anything changes.</p>
 <p style="margin:16px 0 0">${esc(seller.name)}</p></div>`;
-  const text = `Hi ${first},\n\nThank you for your request about ${ask}. Someone from ${seller.name} will be with you in a little while.\n${meantimeText}\nJust reply to this email if anything changes.\n\n${seller.name}\n`;
+  const text = `Hi ${first},\n\nThank you for your request${ask ? ` about ${ask}` : ''}. Someone from ${seller.name} will be with you in a little while.\n${meantimeText}\nJust reply to this email if anything changes.\n\n${seller.name}\n`;
   return { subject, html, text };
 }
 
@@ -65,7 +65,8 @@ function dataFlags(rec) {
 
 function renderBrief({ rec, seller, ack, detailUrl }) {
   const f = rec.form; const r = rec.research || {}; const E = r.errors || {};
-  const subject = oneLine(plain(`New request: ${f.name} at ${f.company}${rec.research?.has_end_customer ? ` for ${target(rec).name}` : ''}${f.product ? ` (${f.product})` : ''}`)).slice(0, 200);
+  const who = f.name || f.email;
+  const subject = oneLine(plain(`New request: ${who}${f.title ? `, ${f.title},` : ''}${f.company ? ` at ${f.company}` : ''}${rec.research?.has_end_customer ? ` for ${target(rec).name}` : ''}${f.product ? ` (${f.product})` : ''}`)).slice(0, 200);
   const t = rec.timings || {};
   const chips = (f.products?.length ? f.products : [f.product]).filter(Boolean).map((x) => `<span style="display:inline-block;background:rgba(255,255,255,.18);border-radius:999px;padding:2px 10px;margin:0 6px 4px 0;font-size:13px">${esc(x)}</span>`).join('');
 
@@ -100,7 +101,7 @@ function renderBrief({ rec, seller, ack, detailUrl }) {
   const html = `<div style="font-family:-apple-system,Segoe UI,Arial,sans-serif;font-size:15px;color:${C.ink};max-width:620px;margin:0 auto">
 <div style="background:linear-gradient(135deg,#1e3a8a,#7c3aed);color:#fff;border-radius:12px 12px 0 0;padding:18px 20px">
 <div style="font-size:12px;opacity:.8;letter-spacing:.08em;text-transform:uppercase">New request for ${esc(seller.name)}</div>
-<div style="font-size:22px;font-weight:700;margin:4px 0 4px">${esc(f.name)} at ${esc(f.company)}</div>${r.has_end_customer ? `<div style="font-size:15px;margin:0 0 8px">for their customer <strong>${esc(target(rec).name)}</strong>${rec.domain ? ` (${esc(rec.domain)})` : ''}</div>` : ''}${chips}
+<div style="font-size:22px;font-weight:700;margin:4px 0 4px">${esc(who)}${f.title ? `, ${esc(f.title)}` : ''}${f.company ? ` at ${esc(f.company)}` : ''}</div>${r.has_end_customer ? `<div style="font-size:15px;margin:0 0 8px">for their customer <strong>${esc(target(rec).name)}</strong>${rec.domain ? ` (${esc(rec.domain)})` : ''}</div>` : ''}${chips}
 <div style="font-size:13px;opacity:.9">${esc(f.email)}${rec.partner_domain ? ` &middot; ${esc(rec.partner_domain)}` : ''}</div></div>
 <div style="border:1px solid #e2e8f0;border-top:0;border-radius:0 0 12px 12px;padding:6px 20px 20px">
 ${f.notes ? `${h(C.dim, 'What they asked')}<div style="background:${C.wash};border-radius:8px;padding:10px 14px;line-height:1.55">${esc(f.notes)}</div>` : ''}
@@ -113,7 +114,7 @@ ${small(`Company profile, every pain layer, all strategies, full question blocks
 <hr style="border:none;border-top:1px solid #e2e8f0;margin:18px 0 10px">
 ${small(`<strong>Acknowledgement to the customer</strong> (${esc(ackStatus)})<br>Subject: ${esc(ack.subject)}`)}
 </div></div>`;
-  const text = `${subject}\n\n${f.name} <${f.email}>, ${f.company}\nProducts: ${f.product}\nNotes: ${f.notes}\n\nFull brief: ${detailUrl}\n\nAcknowledgement (${ackStatus}):\nSubject: ${ack.subject}\n\n${ack.text}`;
+  const text = `${subject}\n\n${f.name ? `${f.name} <${f.email}>` : f.email}${f.title ? `, ${f.title}` : ''}${f.company ? `, ${f.company}` : ''}\nProducts: ${f.product}\nNotes: ${f.notes}\n\nFull brief: ${detailUrl}\n\nAcknowledgement (${ackStatus}):\nSubject: ${ack.subject}\n\n${ack.text}`;
   return { subject, html, text };
 }
 

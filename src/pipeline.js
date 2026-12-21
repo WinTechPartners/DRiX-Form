@@ -91,11 +91,11 @@ function makePipeline({ store, callModule, send, forms, tde = makeTde(), env = p
         kind: 'inbound_form', vendor: cfg.seller.name, received_at: new Date().toISOString(),
         topic: { kind: 'specific', topic: x.name, ask: rec.form.notes || null },
         also: { items: [], note: null },
-        fields: { name: rec.form.name, email: rec.form.email, title: null, company: rec.form.company,
+        fields: { name: rec.form.name || null, email: rec.form.email, title: rec.form.title || null, company: rec.form.company,
           message: [rec.form.notes, hasEnd ? `For their customer ${target.name} (${rec.domain}).` : null].filter(Boolean).join(' ') || null },
       });
       const brief = (x) => [
-        `INBOUND INQUIRY. ${rec.form.name} at ${rec.form.company}${hasEnd ? `, a partner of ${cfg.seller.name},` : ''} filled out the ${cfg.seller.name} web form${hasEnd ? ` for their customer ${target.name}` : ''} asking about ${x.name}. This is why the rep is calling, and it outranks everything else.`,
+        `INBOUND INQUIRY. ${rec.form.name || rec.form.email}${rec.form.title ? ` (${rec.form.title})` : ''} at ${rec.form.company}${hasEnd ? `, a partner of ${cfg.seller.name},` : ''} filled out the ${cfg.seller.name} web form${hasEnd ? ` for their customer ${target.name}` : ''} asking about ${x.name}. This is why the rep is calling, and it outranks everything else.`,
         rec.form.notes ? `What they wrote: "${String(rec.form.notes).slice(0, 1500)}"` : 'They left no notes.',
         `They asked about: ${x.name}. Every pain point must bear on ${x.name} and the problems around it at this company. Leave out pains that have nothing to do with it.`,
       ].join('\n');
