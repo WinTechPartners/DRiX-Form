@@ -56,3 +56,14 @@ test('POST /api/submit/wintech accepts email and title alone', async () => {
     assert.ok((await r2.json()).errors.title);
   } finally { server.close(); }
 });
+
+test('a work-email-only form refuses personal addresses', () => {
+  const opts = { workEmail: true };
+  for (const e of ['dana@gmail.com', 'dana@yahoo.co.uk', 'dana@hotmail.fr', 'dana@icloud.com', 'dana@proton.me']) {
+    assert.equal(validate({ email: e, title: 'CTO' }, [], ['email', 'title'], opts).errors?.email, 'Please use your work email address.', e);
+  }
+  assert.equal(validate({ email: 'dana@acme-msp.com', title: 'CTO' }, [], ['email', 'title'], opts).ok, true);
+  assert.equal(validate({ email: 'dana@gmail.com', title: 'CTO' }, [], ['email', 'title']).ok, true);
+  assert.equal(forms.wintech.work_email, true);
+  assert.ok(!forms.rain.work_email);
+});
