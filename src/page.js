@@ -33,7 +33,7 @@ const f=document.getElementById('f'),done=document.getElementById('done');
 f.addEventListener('submit',async(e)=>{e.preventDefault();
  document.querySelectorAll('.err').forEach(x=>x.textContent='');
  const b=f.querySelector('button');b.disabled=true;
- try{const r=await fetch('/api/submit/${esc(key)}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...Object.fromEntries(new FormData(f)),products:[...f.querySelectorAll('input[name=products]:checked')].map(x=>x.value)})});
+ try{const r=await fetch('/api/submit/${esc(key)}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({page:(document.referrer||location.href),...Object.fromEntries(new FormData(f)),products:[...f.querySelectorAll('input[name=products]:checked')].map(x=>x.value)})});
   const j=await r.json().catch(()=>({}));
   if(r.ok){f.hidden=true;done.hidden=false;done.textContent=j.message||'Thank you.';return}
   if(j.errors){for(const k in j.errors){const el=document.querySelector('[data-for="'+k+'"]');if(el)el.textContent=j.errors[k]}}

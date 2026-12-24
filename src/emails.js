@@ -74,23 +74,25 @@ function renderBrief({ rec, seller, ack, detailUrl }) {
     : card2(C.orange, esc(a.product), small('We have nothing citable that answers this yet. Read the full brief before you speak to them.'))).join('');
 
   const lead0 = (r.byProduct || []).map((bp) => bp.lead).find(Boolean);
-  const pains = (lead0?.pain || []).filter((x) => x.tier === 'company');
+  const allPains = lead0?.pain || [];
+  const pains = allPains.filter((x) => x.tier === 'company').length ? allPains.filter((x) => x.tier === 'company') : allPains;
   const painCards = pains.slice(0, 3).map((d) => {
     const persona = d.owner ? `<div style="margin-top:4px"><span style="background:${C.wash};border-radius:4px;padding:1px 8px;font-size:12px;color:${C.ink}">${esc(d.owner)}</span> ${d.urgency ? `<span style="font-size:12px;color:${C.dim}">urgency ${esc(d.urgency)}</span>` : ''}</div>` : '';
     return card2(C.purple, esc(plain(d.title)), `<div style="line-height:1.5">${esc(firstSentences(d.detail || d.background))}</div>${persona}`);
   }).join('') || small('No company pain points came back.');
   const more = pains.length > 3 ? small(`${pains.length - 3} more in the full brief.`) : '';
 
+  const prof = lead0?.profile || {};
+  const bits = [lead0?.account?.employee_count ? `${lead0.account.employee_count} employees` : (prof.employee_range || ''), prof.industry || '', [prof.city, prof.state].filter(Boolean).join(', ')].filter(Boolean);
+  const companyCard = lead0 ? `${h(C.blue, r.has_end_customer ? 'Who the customer is' : 'Who the company is')}${card2(C.blue, esc(lead0.account?.company_name || target(rec).name) + ` <span style="font-weight:400;font-size:12px;color:${C.dim}">${esc(lead0.account?.domain || '')}</span>`, `<div style="line-height:1.5">${esc(firstSentences(prof.description || prof.summary || lead0.brief?.background || ''))}</div>${bits.length ? small(esc(bits.join(' · '))) : ''}`)}` : '';
   const many = (r.byProduct || []).length > 1;
   const products = (r.byProduct || []).map((bp, i) => {
     const l = bp.lead; if (!l) return '';
     const c = (l.strategies || []).find((x) => x.id === l.chosen_strategy_id) || (l.strategies || [])[0];
     const strat = c ? card2(C.blue, esc(plain(c.title || c.id)), `${small(`${esc(c.target_persona || '')}${c.pain_anchor ? ` &middot; ${esc(c.pain_anchor)}` : ''}${c.confidence ? ` &middot; confidence ${esc(String(c.confidence))}` : ''}`)}<div style="line-height:1.5;margin-top:6px">${esc(firstSentences(c.explanation || c.customer_pain))}</div>${c.first_step ? `<div style="margin-top:8px;background:${C.wash};border-radius:6px;padding:8px 10px;font-size:14px"><strong>First step:</strong> ${esc(plain(c.first_step))}</div>` : ''}`)
       : small('No strategy came back.');
-    const qs = (l.questions || []).slice(0, 3).map((q, k) => card2([C.green, C.orange, C.purple][k % 3], esc(String(plain(q.stage || `Question ${k + 1}`))), `<div style="line-height:1.55">${esc(plain(q.question || ''))}</div>`)).join('')
-      || small('No question blocks came back.');
     const open = `<div style="margin:8px 0 0">${small(`<a href="${esc(bp.url || detailUrl || '#')}" style="color:${C.blue}">Open the full ${esc(bp.name)} brief</a>`)}</div>`;
-    return `${h(C.blue, `The angle${many ? `: ${bp.name}` : ''}`)}${strat}${h(C.green, `Three questions to ask${many ? `: ${bp.name}` : ''}`)}${qs}${many ? open : ''}`;
+    return `${h(C.blue, `The angle${many ? `: ${bp.name}` : ''}`)}${strat}${many ? open : ''}`;
   }).join('');
 
   const flags = dataFlags(rec);
@@ -103,13 +105,15 @@ function renderBrief({ rec, seller, ack, detailUrl }) {
 <div style="font-size:22px;font-weight:700;margin:4px 0 4px">${esc(f.name)} at ${esc(f.company)}</div>${r.has_end_customer ? `<div style="font-size:15px;margin:0 0 8px">for their customer <strong>${esc(target(rec).name)}</strong>${rec.domain ? ` (${esc(rec.domain)})` : ''}</div>` : ''}${chips}
 <div style="font-size:13px;opacity:.9">${esc(f.email)}${rec.partner_domain ? ` &middot; ${esc(rec.partner_domain)}` : ''}</div></div>
 <div style="border:1px solid #e2e8f0;border-top:0;border-radius:0 0 12px 12px;padding:6px 20px 20px">
+${f.page ? `${h(C.dim, 'Where they were')}${small(esc(f.page))}` : ''}
 ${f.notes ? `${h(C.dim, 'What they asked')}<div style="background:${C.wash};border-radius:8px;padding:10px 14px;line-height:1.55">${esc(f.notes)}</div>` : ''}
 ${r.partner ? `${h(C.blue, 'The partner')}${card2(C.blue, esc(f.company) + ` <span style="font-weight:400;font-size:12px;color:${C.dim}">${esc(r.partner.domain)}</span>`, `<div style="line-height:1.5">${esc(firstSentences(partnerFacts(r.partner).description || 'No description is on file for them yet.', 2))}</div>${small([partnerFacts(r.partner).industry, partnerFacts(r.partner).employees ? partnerFacts(r.partner).employees + ' people' : '', partnerFacts(r.partner).location].filter(Boolean).map(esc).join(' &middot; '))}`)}` : ''}${h(C.green, 'What our research found')}${answers}
-${h(C.purple, 'Their top pains')}${painCards}${more}
+${companyCard}
+${h(C.purple, 'Why it matters to them')}${painCards}${more}
 ${products}
 ${flagBox}
-<div style="text-align:center;margin:24px 0 8px"><a href="${esc(detailUrl || '#')}" style="display:inline-block;background:${C.blue};color:#fff;text-decoration:none;font-weight:700;border-radius:8px;padding:11px 22px">Open the full brief</a></div>
-${small(`Company profile, every pain layer, all strategies, full question blocks with responses and pivots. Built in ${secs(t.total_ms)}; the acknowledgement was ready in ${secs(t.ack_ready_ms)}. No paid contact lookups were used.`)}
+<div style="text-align:center;margin:24px 0 8px"><a href="${esc(detailUrl || '#')}" style="display:inline-block;background:${C.blue};color:#fff;text-decoration:none;font-weight:700;border-radius:8px;padding:11px 22px">Open the campaign in Engage</a></div>
+${small(`The whole campaign is in Engage: every pain, all strategies, questions, call script, emails, LinkedIn messages and the landing page. Built in ${secs(t.total_ms)}; the acknowledgement was ready in ${secs(t.ack_ready_ms)}. No paid contact lookups were used.`)}
 <hr style="border:none;border-top:1px solid #e2e8f0;margin:18px 0 10px">
 ${small(`<strong>Acknowledgement to the customer</strong> (${esc(ackStatus)})<br>Subject: ${esc(ack.subject)}`)}
 </div></div>`;

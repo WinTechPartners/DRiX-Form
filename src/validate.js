@@ -22,6 +22,7 @@ function validate(body, products = []) {
     products: [],
     end_customer_name: oneLine(b.end_customer_name).slice(0, LIMITS.company),
     end_customer_domain: siteHost(b.end_customer_site),
+    page: oneLine(b.page).slice(0, 300),
     notes: String(b.notes ?? '').replace(/\r/g, '').trim().slice(0, LIMITS.notes),
   };
   const errors = {};

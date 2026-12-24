@@ -4,7 +4,8 @@ const { companyDomain } = require('./util');
 const { buildInMeantime } = require('./inmeantime');
 const { renderAck, renderBrief } = require('./emails');
 const { makeTde } = require('./tde');
-const { buildLead, sharedLead } = require('./engage-lead');
+const { makeEngage } = require('./engage');
+const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const newId = () => `frm_${crypto.randomBytes(9).toString('hex')}`;
 const band = (n) => (!n ? 'unknown size' : n <= 50 ? '1-50 employees' : n <= 200 ? '51-200 employees' : n <= 1000 ? '201-1000 employees' : 'over 1000 employees');
@@ -27,7 +28,7 @@ const band = (n) => (!n ? 'unknown size' : n <= 50 ? '1-50 employees' : n <= 200
  *
  * Every step records its error and the run carries on. The text SMA chat bot is v2: rec.chat.
  */
-function makePipeline({ store, callModule, send, forms, tde = makeTde(), env = process.env, log = console.log, now = Date.now }) {
+function makePipeline({ store, callModule, send, forms, tde = makeTde(), env = process.env, engage = makeEngage({ env }), sleep = defaultSleep, log = console.log, now = Date.now }) {
   async function run(id) {
     const rec = store.get(id);
     const cfg = forms[rec.form_key];
@@ -74,11 +75,7 @@ function makePipeline({ store, callModule, send, forms, tde = makeTde(), env = p
       return { ack, meta: out, answers: inMeantime?.items || [] };
     })();
 
-    const base = String(env.PUBLIC_URL || 'https://drix-form-staging-modules.up.railway.app').replace(/\/+$/, '');
-    // lane B: Engage's own build, run by the `pipeline` module once per product they chose. The module is
-    // Engage's hydrate.js unchanged, so the research, pains, strategies and question blocks are Engage's.
-    // Engage Lite is the same run with the outreach switched off (forms.js LITE).
-    const LITE = { questions: true, card: true, drip: false, linkedin: false, calls: false, landing: false, linkedin_solo: false };
+    // lane B: hand the lead to Engage, which builds the full campaign. The rep opens it as a normal Engage lead.
     const laneB = (async () => {
       const R = { byProduct: [] };
       if (!rec.domain) {
@@ -87,28 +84,37 @@ function makePipeline({ store, callModule, send, forms, tde = makeTde(), env = p
           : 'The email is a personal address. A company site is never guessed from the company name.';
         return R;
       }
-      const forms = (x) => ({
-        kind: 'inbound_form', vendor: cfg.seller.name, received_at: new Date().toISOString(),
-        topic: { kind: 'specific', topic: x.name, ask: rec.form.notes || null },
-        also: { items: [], note: null },
-        fields: { name: rec.form.name, email: rec.form.email, title: null, company: rec.form.company,
-          message: [rec.form.notes, hasEnd ? `For their customer ${target.name} (${rec.domain}).` : null].filter(Boolean).join(' ') || null },
-      });
-      const brief = (x) => [
-        `INBOUND INQUIRY. ${rec.form.name} at ${rec.form.company}${hasEnd ? `, a partner of ${cfg.seller.name},` : ''} filled out the ${cfg.seller.name} web form${hasEnd ? ` for their customer ${target.name}` : ''} asking about ${x.name}. This is why the rep is calling, and it outranks everything else.`,
-        rec.form.notes ? `What they wrote: "${String(rec.form.notes).slice(0, 1500)}"` : 'They left no notes.',
-        `They asked about: ${x.name}. Every pain point must bear on ${x.name} and the problems around it at this company. Leave out pains that have nothing to do with it.`,
-      ].join('\n');
-      R.byProduct = await Promise.all(selected.map(async (x, i) => {
-        await ensureVendor(x);
-        const input = { url: `https://${rec.domain}`, company_name: target.name, solution_url: x.url, contact: { title: x.likely_role || null }, deliverables: LITE, brief: brief(x) };
-        const out = await timed(`engage build ${x.name}`, () => callModule('pipeline', { input }, { timeoutMs: 600000 }));
-        if (!out) return { name: x.name, domain: x.domain, error: errors[`engage build ${x.name}`] };
-        for (const [agent, st] of Object.entries(out.agents || {})) if (st.state === 'failed' || st.state === 'skipped') errors[`${agent} (${x.name})`] = st.error || st.state;
-        let lead = null;
-        try { lead = sharedLead(buildLead(out, { input, vendor: x, forms: forms(x) })); }
-        catch (e) { errors[`lead page ${x.name}`] = e.message; }
-        return { name: x.name, domain: x.domain, url: `${base}/r/${id}?p=${i}`, ok: !!out.ok, agents: out.agents, elapsed_ms: out.elapsed_ms, lead };
+      const where = rec.form.page ? ` (they were on ${rec.form.page})` : '';
+      const detail = (x) => `${rec.form.name} at ${rec.form.company}${hasEnd ? `, a partner of ${cfg.seller.name},` : ''} filled out the ${cfg.seller.name} web form${hasEnd ? ` for their customer ${target.name}` : ''} asking about ${x.name}${where}.${rec.form.notes ? ` They wrote: ${String(rec.form.notes).slice(0, 400)}` : ''}`;
+      R.byProduct = await Promise.all(selected.map(async (x) => {
+        const out = { name: x.name, domain: x.domain };
+        const h = await timed(`engage hand-off ${x.name}`, () => engage.handoff({
+          source: 'customer', rep_email: [].concat(cfg.notify)[0], project_name: `${cfg.seller.name} web form`,
+          solution_url: x.url, domain: rec.domain, company_name: target.name,
+          lead_source: { kind: 'inbound_form', detail: detail(x).slice(0, 590) },
+          brief: [
+            `INBOUND INQUIRY. ${detail(x)} This is why the rep is calling, and it outranks everything else.`,
+            `Every pain point and strategy should bear on ${x.name} and the problems around it at this company.`,
+          ].join('\n'),
+          // The person who filled the form is the partner (or the company itself when there is no end customer).
+          contacts: hasEnd ? [] : [{ slot: 'c1', name: rec.form.name, email: rec.form.email, title: x.likely_role || null }],
+        }));
+        if (!h) return { ...out, error: errors[`engage hand-off ${x.name}`] };
+        Object.assign(out, { account_id: h.account_id, job_id: h.job_id, url: h.url });
+        // The campaign is built in the background. Wait for it, so the rep's email can say why it matters to them.
+        const until = now() + Number(env.ENGAGE_WAIT_MS || 25 * 60 * 1000);
+        let state = 'running';
+        while (now() < until) {
+          const st = await engage.status(h.job_id).catch((e) => ({ state: 'unknown', error: e.message }));
+          state = st.state;
+          if (state === 'done') break;
+          if (state === 'failed') { errors[`engage build ${x.name}`] = st.error || 'The build failed.'; break; }
+          await sleep(Number(env.ENGAGE_POLL_MS || 10000));
+        }
+        out.state = state;
+        if (state === 'done') out.lead = await timed(`engage result ${x.name}`, () => engage.result(h.account_id));
+        else if (state !== 'failed') errors[`engage build ${x.name}`] = 'The build was still running when the email went out. It will be ready in the lead.';
+        return out;
       }));
       return R;
     })();
@@ -120,7 +126,7 @@ function makePipeline({ store, callModule, send, forms, tde = makeTde(), env = p
     rec.ack = meta;
     rec.research = { ...research, errors };
     rec.timings = { total_ms: now() - T0, ack_ready_ms: meta.ready_ms, steps };
-    const detailUrl = `${base}/r/${rec.id}`;
+    const detailUrl = research.byProduct.find((b) => b.url)?.url || null;
     const brief = renderBrief({ rec, seller: cfg.seller, ack, detailUrl });
     rec.brief_html = brief.html;
     const s = await send({ to: cfg.notify, subject: brief.subject, html: brief.html, text: brief.text, replyTo: rec.form.email });
