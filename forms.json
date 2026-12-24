@@ -107,5 +107,24 @@
         "category": "Endpoint Security"
       }
     ]
+  },
+  "wintech": {
+    "title": "Request a TDE walkthrough",
+    "seller": {
+      "name": "WinTech Partners",
+      "site": "wintechpartners.com",
+      "about": "WinTech Partners builds cited AI for the IT channel. Its core engine, TDE (Targeted Decomposition Engine), breaks sources into single-claim atoms with locked citations. Products include DRiX, Channel Evolved, Channel Revived, VendorPages and Private TDE."
+    },
+    "end_customer": false,
+    "notify": [
+      "sales@channelevolved.com"
+    ],
+    "thanks": "Thank you. A confirmation is on its way to your inbox.",
+    "products": [],
+    "fields": [
+      "email",
+      "title"
+    ],
+    "work_email": true
   }
 }

@@ -85,7 +85,7 @@ function makePipeline({ store, callModule, send, forms, tde = makeTde(), env = p
         return R;
       }
       const where = rec.form.page ? ` (they were on ${rec.form.page})` : '';
-      const detail = (x) => `${rec.form.name} at ${rec.form.company}${hasEnd ? `, a partner of ${cfg.seller.name},` : ''} filled out the ${cfg.seller.name} web form${hasEnd ? ` for their customer ${target.name}` : ''} asking about ${x.name}${where}.${rec.form.notes ? ` They wrote: ${String(rec.form.notes).slice(0, 400)}` : ''}`;
+      const detail = (x) => `${rec.form.name || rec.form.email}${rec.form.title ? ` (${rec.form.title})` : ''} at ${rec.form.company}${hasEnd ? `, a partner of ${cfg.seller.name},` : ''} filled out the ${cfg.seller.name} web form${hasEnd ? ` for their customer ${target.name}` : ''} asking about ${x.name}${where}.${rec.form.notes ? ` They wrote: ${String(rec.form.notes).slice(0, 400)}` : ''}`;
       R.byProduct = await Promise.all(selected.map(async (x) => {
         const out = { name: x.name, domain: x.domain };
         const h = await timed(`engage hand-off ${x.name}`, () => engage.handoff({
@@ -97,7 +97,7 @@ function makePipeline({ store, callModule, send, forms, tde = makeTde(), env = p
             `Every pain point and strategy should bear on ${x.name} and the problems around it at this company.`,
           ].join('\n'),
           // The person who filled the form is the partner (or the company itself when there is no end customer).
-          contacts: hasEnd ? [] : [{ slot: 'c1', name: rec.form.name, email: rec.form.email, title: x.likely_role || null }],
+          contacts: hasEnd ? [] : [{ slot: 'c1', name: rec.form.name || null, email: rec.form.email, title: rec.form.title || x.likely_role || null }],
         }));
         if (!h) return { ...out, error: errors[`engage hand-off ${x.name}`] };
         Object.assign(out, { account_id: h.account_id, job_id: h.job_id, url: h.url });

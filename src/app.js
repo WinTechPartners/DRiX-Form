@@ -18,8 +18,34 @@ function loadForms(env, file = path.join(__dirname, '..', 'forms.json')) {
   return forms;
 }
 
+// FORM_ALLOWED_ORIGINS entries: a full origin (https://www.acme.com), a bare host (acme.com),
+// or a wildcard (*.acme.com), which allows acme.com itself and every subdomain over https.
+function parseEntry(e) {
+  const m = String(e).trim().toLowerCase().match(/^(?:(https?):\/\/)?(\*\.)?([a-z0-9.-]+?)(?::(\d+))?\/?$/);
+  return m ? { scheme: m[1] || 'https', wild: !!m[2], host: m[3], port: m[4] || '' } : null;
+}
+
+function originMatcher(entries) {
+  const rules = entries.map(parseEntry).filter(Boolean);
+  return (origin) => {
+    let u; try { u = new URL(origin); } catch { return false; }
+    const scheme = u.protocol.replace(':', ''); const host = u.hostname.toLowerCase();
+    return rules.some((r) => r.scheme === scheme && r.port === u.port &&
+      (r.wild ? host === r.host || host.endsWith('.' + r.host) : host === r.host));
+  };
+}
+
+function frameAncestors(entries) {
+  return entries.map(parseEntry).filter(Boolean).flatMap((r) => {
+    const base = `${r.scheme}://${r.host}${r.port ? ':' + r.port : ''}`;
+    return r.wild ? [base, `${r.scheme}://*.${r.host}${r.port ? ':' + r.port : ''}`] : [base];
+  }).join(' ');
+}
+
 function makeApp({ forms, store, pipeline, tde = null, env = process.env, log = console.log }) {
   const origins = String(env.FORM_ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const allowed = originMatcher(origins);
+  const ancestors = frameAncestors(origins);
   const hits = new Map(); // ip -> [timestamps]
   const overLimit = (ip) => {
     const now = Date.now(); const a = (hits.get(ip) || []).filter((t) => now - t < 3600e3);
@@ -41,14 +67,14 @@ function makeApp({ forms, store, pipeline, tde = null, env = process.env, log = 
     const origin = req.headers.origin;
     const send = (code, body, type = 'application/json') => {
       const h = { 'X-Robots-Tag': 'noindex', 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
-      if (origin && origins.includes(origin)) { h['Access-Control-Allow-Origin'] = origin; h.Vary = 'Origin'; }
-      if (type.startsWith('text/html')) h['Content-Security-Policy'] = `default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'self' ${origins.join(' ')}`;
+      if (origin && allowed(origin)) { h['Access-Control-Allow-Origin'] = origin; h.Vary = 'Origin'; }
+      if (type.startsWith('text/html')) h['Content-Security-Policy'] = `default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'self' ${ancestors}`;
       res.writeHead(code, h); res.end(type === 'application/json' ? JSON.stringify(body) : body);
     };
     const url = new URL(req.url, 'http://x');
     try {
       if (req.method === 'OPTIONS') {
-        res.writeHead(204, { 'Access-Control-Allow-Origin': origins.includes(origin) ? origin : '', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', Vary: 'Origin' });
+        res.writeHead(204, { 'Access-Control-Allow-Origin': origin && allowed(origin) ? origin : '', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', Vary: 'Origin' });
         return res.end();
       }
       if (url.pathname === '/healthz') return send(200, { ok: true });
@@ -73,7 +99,7 @@ function makeApp({ forms, store, pipeline, tde = null, env = process.env, log = 
         if (!forms[key]) return send(404, { error: 'no such form' });
         const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
         if (overLimit(ip)) return send(429, { error: 'Too many requests. Please try again later.' });
-        const v = validate(await readBody(req), forms[key].products || []);
+        const v = validate(await readBody(req), forms[key].products || [], forms[key].fields, { workEmail: !!forms[key].work_email });
         // A bot gets the same friendly answer as a person, and nothing happens.
         if (v.spam) return send(202, { id: 'ok', message: forms[key].thanks });
         if (!v.ok) return send(400, { errors: v.errors });
@@ -118,4 +144,4 @@ function makeApp({ forms, store, pipeline, tde = null, env = process.env, log = 
   return server;
 }
 
-module.exports = { makeApp, loadForms };
+module.exports = { makeApp, loadForms, originMatcher, frameAncestors };
